@@ -1,0 +1,10 @@
+{
+  "gemm-MINI": 34762,
+  "atax-MINI": 34762,
+  "jacobi-2d-MINI": 34762,
+  "nussinov-MINI": 34762,
+  "gemm-SMALL": 34762,
+  "atax-SMALL": 34762,
+  "jacobi-2d-SMALL": 34762,
+  "nussinov-SMALL": 34762
+}

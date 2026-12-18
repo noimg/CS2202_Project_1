@@ -1,0 +1,261 @@
+{
+ "commands": "#!/bin/sh\n# The same file runs in the isolated guest and on an existing Linux host.\nset -eu\n: \"${OUT:=/out}\"\nmkdir -p \"$OUT\"\nuname -a\ngcc --version\nvalgrind --version\nwhile read -r scale rel; do\n name=$(basename \"$rel\")\n key=\"$name-$scale\"\n echo \"Collecting $key\"\n dir=\"pb/$rel\"\n src=\"$dir/$name.c\"\n target=\"$OUT/$key\"\n mkdir -p \"$target\"\n # Only bracket the measured kernel. Keep the original optimization barrier.\n { echo 'volatile unsigned long p3_begin __attribute__((aligned(64))), p3_end __attribute__((aligned(64)));'\n   sed -e 's/polybench_start_instruments;/polybench_start_instruments; p3_begin = 1; __asm__ volatile (\"\" ::: \"memory\");/' \\\n       -e 's/polybench_stop_instruments;/__asm__ volatile (\"\" ::: \"memory\"); p3_end = 1; polybench_stop_instruments;/' \"$src\"\n } > \"$target/marked.c\"\n defs=$(cat \"/lab/defs/$key\")\n echo \"$defs\" > \"$target/params\"\n build() {\n  gcc -O2 -g -fno-pie -no-pie \"-D${scale}_DATASET\" -I pb/utilities -I \"$dir\" -c pb/utilities/polybench.c -o common.o\n  gcc -O2 -g -fno-pie -no-pie \"-D${scale}_DATASET\" $defs -I pb/utilities -I \"$dir\" common.o \"$@\" -lm\n }\n build \"$target/marked.c\" -o \"$key\"\n nm -n \"$key\" > \"$target/symbols.txt\"\n cp \"$key\" \"$target/binary\"\n build -DPOLYBENCH_DUMP_ARRAYS \"$src\" -o original\n build -DPOLYBENCH_DUMP_ARRAYS \"$target/marked.c\" -o marked\n ./original > \"$target/original.dump\" 2>&1\n ./marked > \"$target/marked.dump\" 2>&1\n cmp \"$target/original.dump\" \"$target/marked.dump\"\n test -s \"$target/marked.dump\"\n valgrind --tool=lackey --trace-mem=yes --log-file=\"$target/lackey.raw\" \"./$key\" > \"$target/stdout\" 2>\"$target/stderr\"\n valgrind --tool=cachegrind --cache-sim=yes --I1=32768,8,64 --D1=32768,8,64 --LL=262144,8,64 --cachegrind-out-file=\"$target/cg.out\" \"./$key\" > \"$target/cg.stdout\" 2>\"$target/cg.stderr\"\n wc -c \"$target/lackey.raw\"\ndone < suite.txt\n",
+ "params": {
+  "2mm-V2": "-DNI=20 -DNJ=24 -DNK=31 -DNL=35",
+  "3mm-V2": "-DNI=20 -DNJ=24 -DNK=28 -DNL=31 -DNM=35",
+  "adi-V2": "-DTSTEPS=24 -DN=28",
+  "atax-V2": "-DM=53 -DN=58",
+  "bicg-V2": "-DM=53 -DN=58",
+  "cholesky-V2": "-DN=56",
+  "correlation-V2": "-DM=38 -DN=45",
+  "covariance-V2": "-DM=38 -DN=45",
+  "deriche-V2": "-DW=89 -DH=76",
+  "doitgen-V2": "-DNQ=10 -DNR=13 -DNP=15",
+  "durbin-V2": "-DN=56",
+  "fdtd-2d-V2": "-DTMAX=24 -DNX=28 -DNY=40",
+  "floyd-warshall-V2": "-DN=84",
+  "gemm-V2": "-DNI=28 -DNJ=34 -DNK=40",
+  "gemver-V2": "-DN=56",
+  "gesummv-V2": "-DN=42",
+  "gramschmidt-V2": "-DM=28 -DN=40",
+  "heat-3d-V2": "-DTSTEPS=24 -DN=12",
+  "jacobi-1d-V2": "-DTSTEPS=24 -DN=48",
+  "jacobi-2d-V2": "-DTSTEPS=24 -DN=42",
+  "lu-V2": "-DN=56",
+  "ludcmp-V2": "-DN=56",
+  "mvt-V2": "-DN=56",
+  "nussinov-V2": "-DN=84",
+  "seidel-2d-V2": "-DTSTEPS=24 -DN=56",
+  "symm-V2": "-DM=28 -DN=40",
+  "syr2k-V2": "-DM=28 -DN=40",
+  "syrk-V2": "-DM=28 -DN=40",
+  "trisolv-V2": "-DN=56",
+  "trmm-V2": "-DM=28 -DN=40"
+ },
+ "sealed": "2026-12-18T02:55:14.905808+00:00",
+ "sets": {
+  "linux-classic-v2-00": [
+   [
+    "V2",
+    "datamining/correlation"
+   ],
+   [
+    "V2",
+    "datamining/covariance"
+   ],
+   [
+    "V2",
+    "linear-algebra/kernels/2mm"
+   ],
+   [
+    "V2",
+    "linear-algebra/kernels/3mm"
+   ],
+   [
+    "V2",
+    "linear-algebra/kernels/atax"
+   ],
+   [
+    "V2",
+    "linear-algebra/kernels/bicg"
+   ],
+   [
+    "V2",
+    "linear-algebra/kernels/doitgen"
+   ],
+   [
+    "V2",
+    "linear-algebra/kernels/mvt"
+   ],
+   [
+    "V2",
+    "linear-algebra/blas/gemm"
+   ],
+   [
+    "V2",
+    "linear-algebra/blas/gemver"
+   ]
+  ],
+  "linux-classic-v2-10": [
+   [
+    "V2",
+    "linear-algebra/blas/gesummv"
+   ],
+   [
+    "V2",
+    "linear-algebra/blas/symm"
+   ],
+   [
+    "V2",
+    "linear-algebra/blas/syr2k"
+   ],
+   [
+    "V2",
+    "linear-algebra/blas/syrk"
+   ],
+   [
+    "V2",
+    "linear-algebra/blas/trmm"
+   ],
+   [
+    "V2",
+    "linear-algebra/solvers/cholesky"
+   ],
+   [
+    "V2",
+    "linear-algebra/solvers/durbin"
+   ],
+   [
+    "V2",
+    "linear-algebra/solvers/gramschmidt"
+   ],
+   [
+    "V2",
+    "linear-algebra/solvers/lu"
+   ],
+   [
+    "V2",
+    "linear-algebra/solvers/ludcmp"
+   ]
+  ],
+  "linux-classic-v2-20": [
+   [
+    "V2",
+    "linear-algebra/solvers/trisolv"
+   ],
+   [
+    "V2",
+    "medley/deriche"
+   ],
+   [
+    "V2",
+    "medley/floyd-warshall"
+   ]
+  ],
+  "linux-classic-v2-23": [
+   [
+    "V2",
+    "medley/nussinov"
+   ],
+   [
+    "V2",
+    "stencils/adi"
+   ],
+   [
+    "V2",
+    "stencils/fdtd-2d"
+   ],
+   [
+    "V2",
+    "stencils/heat-3d"
+   ],
+   [
+    "V2",
+    "stencils/jacobi-1d"
+   ],
+   [
+    "V2",
+    "stencils/jacobi-2d"
+   ],
+   [
+    "V2",
+    "stencils/seidel-2d"
+   ]
+  ]
+ },
+ "size": "V2",
+ "sources": {
+  "docs/classic-holdout.md": "aeeb0fbd5c86f1c612cca2fcec7258ac59d8597503de95d1ac9b56ac70acdcd8",
+  "env/classic_samples.py": "11f123e22fd18c9bd20f4bd8bc5ff0626807bfa3160739c1c5415984fc88bf7a",
+  "env/extra_suite.py": "233d0764eec9dabb06079ef5ba5764a48a796c9e70d2df42e20022213f22a5de",
+  "env/guest.py": "4f42bb5c5c29a3fd1807d7136f2d45bc9c39d7ffbab3f61684da73c1b3a674f3",
+  "env/init.sh": "ed140941e89f25dc7398667e56aea4025e75aca708eb856c15e9b6d927f1cdb3",
+  "env/intermediate.py": "a40c2696e8cc4a99c3b88f85b65fc5d0fa64881fe4a360dd34442a43c543671f",
+  "env/logic_guest.py": "2ccae3b377f2c4d6942d6e8acd13472dd757ffd29456363b75d36a5b64268687",
+  "experiments/collect.sh": "eac99ceae199c307f0ca4cba70b1950c0847132fba03c7db8799683b98d27bb8",
+  "results/course/raw-results/arrays.csv": "4b6906e3c3ae4573d7022a10ef03bc2cce0b5d85e25364b629e76054169a5b09",
+  "src/classic.cpp": "e5669dae2ebd750077a8c767c508a68b22c751099c4008571d50e0dad572b5d7",
+  "src/classic_check.cpp": "dfbc45cdc07c50c957336cd2d10f171ba569606badb0130dc389a4226e2c2233",
+  "src/trace.cpp": "dfdc42b16b2827c7dbb330fd49cfaf091aa9c4314af1ec61799421e9ad6d62f4",
+  "vendor/polybench-c-4.2.1-beta/AUTHORS": "0051d4dbc7c6ff83431808fe1312d7c7d5eeebe3addb24e512aa5f517a3b5608",
+  "vendor/polybench-c-4.2.1-beta/CHANGELOG": "d4dd4667d436b0b58de097b420311ddc0fea421339908cb6aaaab54b07917ce9",
+  "vendor/polybench-c-4.2.1-beta/LICENSE.txt": "051cd26bce2f040209767780e375fb048efb14eb97001b24259f532f54917a4f",
+  "vendor/polybench-c-4.2.1-beta/README": "73f8389b3582df0f055d1784d48ab8d3a06da76d8bd8410898976daef3aabeb3",
+  "vendor/polybench-c-4.2.1-beta/THANKS": "247667add753d3b1c307b8716b64dc0d2a0a0d8d52ee9323ba7aa9375e0b3fef",
+  "vendor/polybench-c-4.2.1-beta/datamining/correlation/correlation.c": "f35de426846bd8ee6ebb77d4c96176b3cf1dbeafd4efe2d19d06f74043ce5d24",
+  "vendor/polybench-c-4.2.1-beta/datamining/correlation/correlation.h": "a01fbab134e2b8fcd9591f5349551dadc8f8c9814d6be03901d1977c156cca6f",
+  "vendor/polybench-c-4.2.1-beta/datamining/covariance/covariance.c": "a386edb7635c8d991413f38417b6c7cde8a2db75d95c3cf93f28440165cf710d",
+  "vendor/polybench-c-4.2.1-beta/datamining/covariance/covariance.h": "dd330a7bfc8d88c85d56de14cad9854f9e59b28e1f1e8bcc16e173ab0f201b5f",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/blas/gemm/gemm.c": "1568eec3636bbca13d576643eb9d44b280fb37409679a747ae89123e5f310acc",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/blas/gemm/gemm.h": "69147d88e4d87e4e5e0be1fdfa0e766863072bc23aa73739a9d3fc378304ba52",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/blas/gemver/gemver.c": "fc130ebf4e632bfb24dabe9f61d9184a05ad8618551bef7533d4a903caee4147",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/blas/gemver/gemver.h": "bd216c5ae35e62511e2a421c744996870eaf0250e32079131b73e98f25211cd5",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/blas/gesummv/gesummv.c": "0500b876ed3d2058cdea353119d0e8e9d814e8c531c9437e069121d13e80231f",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/blas/gesummv/gesummv.h": "b3482553e2e74e9ff6f1840d71e0c00b1e7ed40e5f3d39784848757fe2402ec3",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/blas/symm/symm.c": "cd5355043f9a4b7300886fbfb1d25720456f6f65375838353fd633b5ece27814",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/blas/symm/symm.h": "daf3694a58a9497b70cf178952e5a2c755ce3b84b0d76fa2c101e1ae067e1c80",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/blas/syr2k/syr2k.c": "4d7a77f3516a1f97f551582fdb6d5c6aedf7a515bc8329bc041d8161440b2663",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/blas/syr2k/syr2k.h": "605bf60a6dc8649cc4af39b205762bf89e25ce66818d735ff0b896b07326508d",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/blas/syrk/syrk.c": "db06033355fec93ffefb4ace46f0f8a551b5c49e83b97ed3839e3602d72270df",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/blas/syrk/syrk.h": "ba42fddf7484d3f75398f0a2cd95fb4ee8701b2c8fa04506a23ecc515b1a026c",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/blas/trmm/trmm.c": "cb0448897ccc566ff9d1cfd24c872e7ffc103a24c6924b75a63787d639b9a2f1",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/blas/trmm/trmm.h": "a72505ee819713260fa79ffff65f0e0577dec85751958dfb6928dafe9806b665",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/kernels/2mm/2mm.c": "9e4d952429dfebe2130ce86de6c894f35f43fac899e8e65e94b413e79462e481",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/kernels/2mm/2mm.h": "1265ba7c461e5d4be896c34fdefab8e91b2b643136ee6426fda6597b2060c037",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/kernels/3mm/3mm.c": "ca1eb00d358891b2e2f5d075942758b111e3d5e62e11507cb8378c8f1c420012",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/kernels/3mm/3mm.h": "93158ef7ccd8f9558029303299d000548f888eb77bf52b8b42d618c12d669804",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/kernels/atax/atax.c": "b3925adb41b5efb545ee1c9278ee2776e4970fdec64e72398494a336d59facbb",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/kernels/atax/atax.h": "b896f0a5fab49f4d52b1fb2ea7bcd7c4afabecb20bfee0deea271ec05b033761",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/kernels/bicg/bicg.c": "540a0f5864bc443857a5fa5ac473c7302980f32294a33c8dc10f49ddf8612115",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/kernels/bicg/bicg.h": "489f6d8c2f28fa6d4ef68625a1dc272acb4eade671ba8dcd2ccd8b5457573ecb",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/kernels/doitgen/doitgen.c": "fb1aed52d0707a37eb557474703b9503b2b103fd9128cce6f125fbbabfe13a5e",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/kernels/doitgen/doitgen.h": "8de32c7d685c028f6c7f2e1992f4013bd5e64cd1548c653a4eed5e93dd318d35",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/kernels/mvt/mvt.c": "201dfe26e1119f3901b11f4c802e970dc48c7f6a0e64dca71854292d0c689465",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/kernels/mvt/mvt.h": "d4fc8f75f08150eeab3b5f94083912f2b61cb6404660ffbb3116107355ad18cd",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/solvers/cholesky/cholesky.c": "94b3838ec1e63da2dde8e2eff4c08e15f075796c8546bf1a4864667de840d429",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/solvers/cholesky/cholesky.h": "ec01164617696ab24b97db51286ce56332b025396584ffd36e2cfc5cf68728c0",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/solvers/durbin/durbin.c": "d9fc23c870a83e8dc1baf02cd22d1172df460636893a64604e5f229e774bfabc",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/solvers/durbin/durbin.h": "fa4fb13ad8dbf44edf1136ecdc9356bcb4ee62c1486432ef40b7dc1397a7f99c",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/solvers/gramschmidt/gramschmidt.c": "a693f97c1a9d3cf1de8568919772e281075590f1ab703b4a79a3658ce9a41184",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/solvers/gramschmidt/gramschmidt.h": "cdd62972c51689f2c0408da9aa5fd331e8883453ab4b29b653630f94edbba0c5",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/solvers/lu/lu.c": "fef8b5a139f9a06d1290efb366039928d6e7601c80394e4f22300f6eb179135b",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/solvers/lu/lu.h": "db525ac282f3abb84a0c9e022adff6c0087ddff3dd8acd1d858a685e8919867b",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/solvers/ludcmp/ludcmp.c": "cc5c1fe0e3def03cf1bb4bc8ad86a26630073277fdd61d434c8032257fa56a9f",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/solvers/ludcmp/ludcmp.h": "42794ff65a92c637f74323c0dd745d8daa57e684ec2c35ab361c252479a5d0e8",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/solvers/trisolv/trisolv.c": "cc6b88871b988558fd03a7091ed01a412f61ebcfc60c0fea26a6d525ec338608",
+  "vendor/polybench-c-4.2.1-beta/linear-algebra/solvers/trisolv/trisolv.h": "85480b302ede62139db11019f733f8942dd4df52ebcc64f89bf73aa038930804",
+  "vendor/polybench-c-4.2.1-beta/medley/deriche/deriche.c": "def21924fc242239ba893011216d15312be573d6f62ec0872d592aaa5fac8575",
+  "vendor/polybench-c-4.2.1-beta/medley/deriche/deriche.h": "8570ecf0f1db2dd23ee174861be7797cf636e1d6b87ca1604e34ab15536b3c91",
+  "vendor/polybench-c-4.2.1-beta/medley/floyd-warshall/floyd-warshall.c": "53cc5292bca21e379b31e6a6daaee1e30b7180675cad0b0d0acc8e7975262b12",
+  "vendor/polybench-c-4.2.1-beta/medley/floyd-warshall/floyd-warshall.h": "af409f8e3e9fe878d9ecada09155dc01b198144c730007bbdce9b27e941f42f1",
+  "vendor/polybench-c-4.2.1-beta/medley/nussinov/Nussinov.orig.c": "e1ff43f7922e9174775970886bb3882f1af0568068609cfc73c47f50d325f790",
+  "vendor/polybench-c-4.2.1-beta/medley/nussinov/nussinov.c": "d38571c8430e8ea4c6f0eea343dbd9403f376ca5bcd59d90419e8d7cb5722989",
+  "vendor/polybench-c-4.2.1-beta/medley/nussinov/nussinov.h": "50a7e9304987abe020311c31676f3f00d9adf8dd4c11bb44b2388a7d215cd297",
+  "vendor/polybench-c-4.2.1-beta/polybench.pdf": "804f7dcdb46496dd520f16b13eb5642a08aa9af6098f17d3ac4ffa8632cd91f1",
+  "vendor/polybench-c-4.2.1-beta/stencils/adi/adi.c": "9927aa0bfe3576c7c6ba575ce9102cc61f2d9b2257d1304892f3b84c4a85576c",
+  "vendor/polybench-c-4.2.1-beta/stencils/adi/adi.h": "9085eaed851def7b595dd8db254898643150486f676b68ae0b4087335d847658",
+  "vendor/polybench-c-4.2.1-beta/stencils/fdtd-2d/fdtd-2d.c": "197f90ee7b0cb8a01955df72d636dd179b133060594103a77725887e88562e92",
+  "vendor/polybench-c-4.2.1-beta/stencils/fdtd-2d/fdtd-2d.h": "3b388b26adaab0b8fd1f1b3f70f69e05adbf36309cf931c25a7a5e74f881bf30",
+  "vendor/polybench-c-4.2.1-beta/stencils/heat-3d/heat-3d.c": "c976678611f8e4f9e3e38ab95a2e46c6ef59c03d7e7f7f8214ff8c5eed476934",
+  "vendor/polybench-c-4.2.1-beta/stencils/heat-3d/heat-3d.h": "5d656fd597b04aef46d24606b7bbe5fe35986bcaac4179d111e316a964ace182",
+  "vendor/polybench-c-4.2.1-beta/stencils/jacobi-1d/jacobi-1d.c": "b8390a18c6b42f1c68dcd241bd2403265c73469e07d002fcbad860c9c2925e7e",
+  "vendor/polybench-c-4.2.1-beta/stencils/jacobi-1d/jacobi-1d.h": "5a0e5ad77e99cbbe979edbb98b2d0feae641d4930660695b6d786105b10efb85",
+  "vendor/polybench-c-4.2.1-beta/stencils/jacobi-2d/jacobi-2d.c": "5bd884a7ef7ccc3e009bb5988c919ca4aa09a0c4fb14d229d52109423a215255",
+  "vendor/polybench-c-4.2.1-beta/stencils/jacobi-2d/jacobi-2d.h": "6ccf8928f16646cbf2f90a509c8d01a231063a08a76a670b7802b3b979f61770",
+  "vendor/polybench-c-4.2.1-beta/stencils/seidel-2d/seidel-2d.c": "6cd69ddf170e873b817bc07c6ae60afe462bb233f6d98547501482fdeafcf754",
+  "vendor/polybench-c-4.2.1-beta/stencils/seidel-2d/seidel-2d.h": "762333078b1c5041925203fbe9b06d423385b612ae5a0e0953cd0a55490a04a9",
+  "vendor/polybench-c-4.2.1-beta/utilities/benchmark_list": "197c70fba5d78317e49e0620ae86db212c1ccc9818f3a0f2b97732567d90b854",
+  "vendor/polybench-c-4.2.1-beta/utilities/clean.pl": "2f79ef5dcc53480402ff70d68b5cff5d752b74521765985c797b0fd73fe150f3",
+  "vendor/polybench-c-4.2.1-beta/utilities/create_cpped_version.pl": "2c21f01b7ce6316503a6681aa27fecc2bbfe8f1d97ff7fab691c2baf500d480e",
+  "vendor/polybench-c-4.2.1-beta/utilities/header-gen.pl": "d3475d8691d65051e4a50c5bb80169d58db3688d8f6f53a452584ea3ffabfadd",
+  "vendor/polybench-c-4.2.1-beta/utilities/makefile-gen.pl": "f0f108bbf7e0c6353adf98bc061601f1248e2d1f107d272d335cacfded6d0254",
+  "vendor/polybench-c-4.2.1-beta/utilities/papi_counters.list": "5c2590fea0c4dec75141447f289af5e0d751746f1d80efcd28b1ba5d28786887",
+  "vendor/polybench-c-4.2.1-beta/utilities/polybench.R": "643717c0cb974a13d435d463de9b028ca3218507800a65804e060907e82cad5b",
+  "vendor/polybench-c-4.2.1-beta/utilities/polybench.c": "5de1de319495831bdb589a1ae8c2bfaf336f55c5549ab428c83d9d5905177f58",
+  "vendor/polybench-c-4.2.1-beta/utilities/polybench.h": "a709a71b20ae86e46215c2645c604ea0296771bc3e8efbce63bcd9676f58b521",
+  "vendor/polybench-c-4.2.1-beta/utilities/polybench.spec": "bd21a6f27a8cb48c699f050e2a42c5b89124a1369ba2f99768add316f4104a4f",
+  "vendor/polybench-c-4.2.1-beta/utilities/run-all.pl": "b769abab4ac7c58049951c4a9440de2963b817b169328d8c25a1d58173f8f3e2",
+  "vendor/polybench-c-4.2.1-beta/utilities/template-for-new-benchmark.c": "298f28c248d4dce4ca86a2a67b392a868844050849561e443a9f5628ff83382c",
+  "vendor/polybench-c-4.2.1-beta/utilities/time_benchmark.sh": "ad23e0430f96f827712147d112979b1e3001b208b722bc4f8bccfc6f703362b7"
+ }
+}

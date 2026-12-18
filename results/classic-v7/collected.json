@@ -1,0 +1,16 @@
+{
+ "fields": 270,
+ "hashes": {
+  "results/classic-v7/cachegrind-comparison.csv": "c7d2d8076134a3bd67bb51067c1ba8ac968ee699eb3d93fba8638931323eeff1",
+  "results/classic-v7/collection.lock.json": "264cefcf82491b496ce496cbec980e426c16fcbd034e496278b45f17db228c0e",
+  "results/classic-v7/linux-classic-v7-00.json": "36b154f17a695a943a05382e91ee10c2a3e2df894f38bbd6290419c40eb8ecb5",
+  "results/classic-v7/linux-classic-v7-10.json": "ae52d850c2ea882d015bbc72187d303bb6296cb102fcb420d20996a4a87949b2",
+  "results/classic-v7/linux-classic-v7-15.json": "a81a709e8e49c8137b7c4b273a1491c94e3829a809b4eca38d27ae68e28f2c64",
+  "results/classic-v7/linux-classic-v7-18.json": "a4c05cb5d685ad2f9e3903f7a6cc791b23cea0875669be961d15cdbebe880c2a",
+  "results/classic-v7/linux-classic-v7-20.json": "4baca60d386f4c9dbcf629291fe8910423dba38126c4030600153c26212ccfed",
+  "results/classic-v7/linux-classic-v7-22.json": "91455956ab592c9a84cb2af2e4f736a038abf399ce0a42f48afed240b8b7ea0d",
+  "results/classic-v7/linux-classic-v7-23.json": "5414df95748cea93aeec5215f02f496cc426122e2468ca5e6ad91136e6c4fa8f",
+  "results/classic-v7/linux-classic-v7-27.json": "17b80258ec52cc07c001c536c8710b73c37b37672d2e4825c2cbb2d517c1c73d"
+ },
+ "programs": 30
+}

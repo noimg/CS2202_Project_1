@@ -1,0 +1,17 @@
+x86_64
+Python 3.10.4
+g++ (Ubuntu 11.2.0-19ubuntu1) 11.2.0
+reference-L1  0.456868 ns  0.135041 mm2
+reference-L2  1.088450 ns  1.208210 mm2
+L1            0.209934 ns  0.037367 mm2
+L2            0.613210 ns  0.480488 mm2
+VC-2          0.497311 ns  0.112315 mm2
+VC-4          0.497311 ns  0.119371 mm2
+VC-8          0.502332 ns  0.121206 mm2
+VC-16         0.511041 ns  0.124593 mm2
+VC-32         0.525505 ns  0.131440 mm2
+PASS 9 CACTI points, area budget 1.343251 mm2
+CACTI_OK
+LAB_STATUS=0
+EXPORT_OK
+reboot: Power down

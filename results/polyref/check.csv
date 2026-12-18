@@ -1,0 +1,10 @@
+trace,csim_ref,python,match
+atax-MINI.trace,hits:10998 misses:217 evictions:0,hits:10998 misses:217 evictions:0,True
+atax-SMALL.trace,hits:98968 misses:1845 evictions:1333,hits:98968 misses:1845 evictions:1333,True
+gemm-MINI.trace,hits:60769 misses:233 evictions:0,hits:60769 misses:233 evictions:0,True
+gemm-SMALL.trace,hits:1309276 misses:43126 evictions:42614,hits:1309276 misses:43126 evictions:42614,True
+gemm-full.trace,hits:104588 misses:2429 evictions:1917,hits:104588 misses:2429 evictions:1917,True
+jacobi-2d-MINI.trace,hits:187934 misses:227 evictions:0,hits:187934 misses:227 evictions:0,True
+jacobi-2d-SMALL.trace,hits:3556800 misses:160321 evictions:159809,hits:3556800 misses:160321 evictions:159809,True
+nussinov-MINI.trace,hits:118309 misses:163 evictions:0,hits:118309 misses:163 evictions:0,True
+nussinov-SMALL.trace,hits:2959769 misses:52443 evictions:51931,hits:2959769 misses:52443 evictions:51931,True

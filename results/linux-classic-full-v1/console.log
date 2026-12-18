@@ -1,0 +1,50 @@
+Linux (none) 5.15.0-1004-kvm #4-Ubuntu SMP Thu Mar 31 07:02:11 UTC 2022 x86_64 GNU/Linux
+Python 3.10.4
+g++ (Ubuntu 11.2.0-19ubuntu1) 11.2.0
+Copyright (C) 2021 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+PASS BIP insertions, priority changes, MFU and LRU tie
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.362s
+
+OK
+VC  0 lines | AMAT 0.280234005 ns
+VC  2 lines | AMAT 0.320864939 ns
+VC  4 lines | AMAT 0.319522731 ns
+VC  8 lines | AMAT 0.316771433 ns
+VC 16 lines | AMAT 0.313814924 ns
+VC 32 lines | AMAT 0.307332728 ns
+PASS 144 records, two levels, 3C, traffic and area
+case 1/60
+case 26/60
+case 51/60
+PASS 60 fresh traces, 1020 counter records
+training  4/1/3  1.87911%   0.280234 vs 0.285601
+validation  3/1/4  2.02990%   0.275570 vs 0.281279
+blind  25/2/17  1.20414%   0.474103 vs 0.479882
+interpolated  33/7/20  51.00983%   0.489365 vs 0.998904
+optimizer  23/2/19  0.92230%   0.546882 vs 0.551973
+padding  31/2/11  2.87518%   0.467229 vs 0.481060
+midpoint  17/5/8  0.30266%   0.376362 vs 0.377505
+stride  9/0/9  76.56213%   4.585895 vs 19.566176
+P1  21/3/6  2.75851%   0.350486 vs 0.360428
+Q3  18/2/10  3.09865%   0.399546 vs 0.412322
+P5  18/1/11  4.15071%   0.421008 vs 0.439240
+F1  20/4/6  2.46575%   0.355173 vs 0.364152
+D3  17/2/11  -0.52184%   0.388550 vs 0.386533
+C4  18/4/8  1.18442%   0.362031 vs 0.366371
+C9  19/2/9  4.04750%   0.442922 vs 0.461606
+V2  17/3/10  2.12644%   0.350174 vs 0.357782
+V7  16/3/11  0.61525%   0.408151 vs 0.410678
+historical440  263/37/140  15.13296%   0.431660 vs 0.508630
+historical-no-deriche  251/37/136  0.86051%   0.378097 vs 0.381379
+new60  33/6/21  1.31883%   0.379163 vs 0.384230
+original4  4/1/3  2.01541%   0.283555 vs 0.289387
+other26  29/5/18  1.24107%   0.393872 vs 0.398821
+MODEL_OK
+LAB_STATUS=0
+EXPORT_OK
+reboot: Power down

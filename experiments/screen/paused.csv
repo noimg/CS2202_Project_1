@@ -1,0 +1,8 @@
+family,shard,location,credited,data_bytes,reason
+direct-first,i020,results/universe/direct-first/i020,0,49455982,incomplete - dominated by the registered lower bound
+direct-last,i073,results/universe/direct-last/i073,0,11089018,incomplete - dominated by the registered lower bound
+streams,arc-i114,results/universe/streams/arc-i114,0,476357234,incomplete - dominated by the registered lower bound
+streams,arc-i213,results/universe/streams/arc-i213,0,299785857,incomplete - dominated by the registered lower bound
+streams,band-i230,results/universe/streams/band-i230,0,354697471,incomplete - dominated by the registered lower bound
+streams,lane-i153,results/universe/streams/lane-i153,0,120401869,incomplete - dominated by the registered lower bound
+streams,warp-i036,results/universe/streams/warp-i036,0,31960738,incomplete - dominated by the registered lower bound

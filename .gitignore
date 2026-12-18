@@ -1,0 +1,9 @@
+/reproductions/
+/results/traces/*.trace
+/results/classic-v*/traces/*.trace
+/results/**/.unpack-*
+__pycache__/
+*.py[cod]
+~$*
+.DS_Store
+/docs/team.json
