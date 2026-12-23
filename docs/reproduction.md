@@ -4,7 +4,7 @@
 
 ## 复核面积和时间
 
-Linux x86-64 需安装 make、g++ 和 Python 3.10 以上版本。将最后一个参数替换为课程 CACTI 解压后含 `cache.cfg` 的目录。
+原版 CACTI 使用 C++。仅此可选步骤需安装 make、g++ 和 Python 3.10 以上版本。将最后一个参数替换为课程 CACTI 解压后含 `cache.cfg` 的目录。
 
 ```sh
 python3 experiments/verify_cacti.py /path/to/cacti-master
@@ -19,7 +19,7 @@ python3 experiments/verify_cacti.py /path/to/cacti-master
 
 ## 重新采集主测轨迹
 
-此步骤需要课程 PolyBench/C 4.2.1 beta、GCC、g++、nm、Valgrind 的 Lackey 和 Cachegrind。原始全程日志比压缩轨迹大得多。下面先采一个 GEMM MINI，在独立目录保留原始文件。将 `PB` 改成含 `utilities/` 的绝对路径。
+此步骤需要课程 PolyBench/C 4.2.1 beta、GCC、nm、Valgrind 的 Lackey 和 Cachegrind。原始全程日志比压缩轨迹大得多。下面先采一个 GEMM MINI，在独立目录保留原始文件。将 `PB` 改成含 `utilities/` 的绝对路径。
 
 ```sh
 set -eu
@@ -30,7 +30,7 @@ mkdir -p reproductions
 sample=$(mktemp -d "$root/reproductions/collect.XXXXXX")
 ln -s "$PB" "$sample/pb"
 head -n 1 experiments/suite.txt > "$sample/suite.txt"
-g++ -O2 -std=c++17 src/trace.cpp -o "$sample/trace"
+gcc -O2 -std=c11 src/trace.c -o "$sample/trace"
 (
   cd "$sample"
   OUT="$sample/raw" sh "$root/experiments/collect.sh"
@@ -45,7 +45,7 @@ g++ -O2 -std=c++17 src/trace.cpp -o "$sample/trace"
 要采全 8 例，把上面带 `head` 的一行换成 `cp experiments/suite.txt "$sample/suite.txt"`。原实验分批采集。不同的工具链、可执行文件布局和栈地址会改变轨迹，另采的文件仅供检查，主表以锁定输入为准。
 
 1. [采集脚本](../experiments/collect.sh) 在计时边界写入两个标记，编译前后各导出数组并用 `cmp` 核对。编译主参数为 GCC 11.2、`-O2 -g -fno-pie -no-pie`。
-2. [轨迹提取程序](../src/trace.cpp) 仅把标记之间的数据流写入 `.trace`，另用整个进程的指令和数据流复核 Cachegrind。它要求原始日志带有正常退出标记。
+2. [轨迹提取程序](../src/trace.c) 仅把标记之间的数据流写入 `.trace`，另用整个进程的指令和数据流复核 Cachegrind。它要求原始日志带有正常退出标记。
 3. `.events.csv` 依次给出内核数据记录、内核指令、跨块事件、修改事件，接着是 `Ir, I1mr, ILmr, Dr, D1mr, DLmr, Dw, D1mw, DLmw`，最后是仅处理数据时的末级未命中。核对同一运行的 `raw/<程序-规模>/cg.out` 中的事件名及汇总行。原始对照见 [全程记录](../results/cachegrind-comparison.csv)。
 4. 新增两档使用预先固定的规模，具体参数、命令及采样摘要见 [V2](../results/classic-v2/collection.lock.json)、[V7](../results/classic-v7/collection.lock.json)。上述主测采集示例不生成 V2、V7 的自定义输入。
 

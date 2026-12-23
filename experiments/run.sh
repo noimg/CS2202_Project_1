@@ -1,5 +1,5 @@
 #!/bin/sh
-# Build and replay from any working directory. Never modify the measured CSV files.
+# Rebuild all four tools with a C11 compiler. Leave measured CSV files intact.
 set -eu
 cd "$(dirname "$0")/.."
 case "$*" in
@@ -10,17 +10,24 @@ export LC_ALL=C PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1
 unset PYTHONOPTIMIZE
 mkdir -p reproductions
 export TMPDIR="$PWD/reproductions"
-python3 experiments/unpack.py "$@"
+cc=${CC:-gcc}
+build() {
+    "$cc" -std=c11 -O3 -Wall -Wextra -pedantic "$@"
+}
+build src/classic.c -o reproductions/classic
+build src/compare.c -o reproductions/compare
+build -pthread src/classic_check.c -o reproductions/check
+build src/trace.c -o reproductions/trace
 python3 tests/test_cache.py
-g++ -std=c++17 -O3 src/classic.cpp -o reproductions/classic
-g++ -std=c++17 -O3 src/compare.cpp -o reproductions/compare
 ./reproductions/classic --test
+python3 tests/test_replays.py reproductions
+python3 tests/test_trace.py reproductions/trace
+python3 experiments/unpack.py "$@"
 ./reproductions/classic results/traces/*.trace > reproductions/recounters.csv
 python3 experiments/score.py reproductions/recounters.csv
 ./reproductions/compare results/traces/*.trace > reproductions/paired-training.csv
 python3 tests/verify_replay.py training
 if [ "${1-}" = "--extended" ]; then
-    g++ -O3 -std=c++17 -pthread src/classic_check.cpp -o reproductions/check
     ./reproductions/check experiments/new.list "${JOBS:-2}" > reproductions/new.csv
     python3 experiments/score.py --check-new
     ./reproductions/compare results/classic-v*/traces/*.trace > reproductions/paired-new60.csv
@@ -28,4 +35,3 @@ if [ "${1-}" = "--extended" ]; then
     python3 experiments/classic_refit.py experiments reproductions/validation
     python3 tests/verify_replay.py new60
 fi
-

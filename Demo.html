@@ -590,7 +590,7 @@ function architecture(){
    return target?`<button data-mode="${target}" class="${active?'active':''}" aria-label="演示 ${label}">${art}</button>`:'<div class="unit">'+art+'</div>';
  }).join('<i class="wire"></i>');
 }
-// Match src/classic.cpp and src/compare.cpp. Each set has its own xorshift32 state.
+// Match src/cache_model.h, src/classic.c and src/compare.c. Each set has its own xorshift32 state.
 function newSet(){return {tags:[null,null],count:[0,0],next:0,last:0,rng:2202}}
 function nextVictim(set,policy){
  const empty=set.tags.indexOf(null);
@@ -973,7 +973,7 @@ function guide(){
  <h3>对照 · 两级 LRU（Least Recently Used）</h3>
  <p>LRU 在装入或命中时都把该块标为最近使用。组满后再缺失，就换掉最久没有使用的块。两套方案用同样的硬件、相同的 CPU 请求，均关闭受害者缓存。</p>
  <h3>演示与实验</h3>
- <p>前三页使用手选地址解释原因，对应 src/classic.cpp 和 src/compare.cpp 的规则。实测页采用 PolyBench 轨迹回放数据。两级均为 16 组、2 路、2 个 bank，模型参数见 experiments/model.json。</p>`);
+ <p>前三页使用手选地址解释原因，对应 src/cache_model.h 的替换规则。实测页采用 PolyBench 轨迹回放数据。两级均为 16 组、2 路、2 个 bank，模型参数见 experiments/model.json。</p>`);
 }
 function mapping(){
  const rows=seq.map((a,i)=>{

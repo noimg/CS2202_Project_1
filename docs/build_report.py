@@ -128,7 +128,7 @@ def validation(f):
  y=f.begin('先验证事件口径，再计算时间','正确性验证','所有对照均冷启动。L1 按写分配，I 取指仅进入需要取指的全程对照。')
  y=f.head(y,'表 3    从单级参考到两级回放','比较对象与通过条件')
  rows=[
- ['课程参考','csim-ref，LRU','400 组','Python 和 Linux C++ 的命中、未命中、驱逐均与官方输出一致。'],
+ ['课程参考','csim-ref，LRU','400 组','原始对拍的命中、未命中及驱逐计数全部与课程参考一致。'],
  ['真实程序','PolyBench 与 csim-ref','9 组','复核非教学短轨迹的单级事件。'],
  ['两级事件','Cachegrind 全程','16 × 9 项','I、D 及共享末级的访问和缺失逐项相同。'],
  ['数值输出','内核前后加标记','16 组','原始与标记版的数组文本转储逐字节相同。'],
@@ -187,7 +187,7 @@ def references(f):
   f.text(70,y,title,10.2,'B',BLUE)
   f.pdf.linkURL(url,(70,f.H-y-12,70+width(title,10.2,'B'),f.H-y+2),relative=0,thickness=0)
   y=f.par(70,y+16,f.w-28,meaning,9.4,14.5)+11.4
- y=f.note(y+2,'AI 参与','OpenAI Codex 参与了算法构思、仿真器实现、实验、硬件验证、作图、报告和展示稿。对拍和检查可以检验具体输出，无法替代团队的真实贡献或答辩。答辩问答禁用 AI。',size=9.7)
+ y=f.note(y+2,'AI 参与','OpenAI Codex 参与了算法构思、仿真器实现与 C11 移植、实验、硬件验证、作图、报告和展示稿。对拍和检查可以检验具体输出，无法替代团队的真实贡献或答辩。答辩问答禁用 AI。',size=9.7)
  f.finish('资料清单  experiments/materials-sha256.json、docs/protocol.md、docs/classic-holdout.md 和 results/linux-*。',y)
 
 
@@ -222,7 +222,7 @@ def mechanism(f):
  y=f.bullet(y,'谁先走','只统计实际到达的二级请求。装入计数为 1，命中加一，换出后清除。满组淘汰驻留期访问次数更多者，同频换出最久没访问者。')
  y=f.bullet(y,'例子','读大块 0、16、0、0 后，计数为 3 和 1。大块 32 到达，换出块 0。下次读 16 命中，若改读 0 则缺失。高频可能代表一轮扫描结束，也可能意味着仍有复用。')
  y=f.note(y+1,'理论与参数','参考资料 [2] 描述了 BIP 的插入机制。本项目把阈值、随机数发生器与平局规则明确写入程序。148 是搜索得到的离散阈值，不能从局部性原理唯一推出。')
- f.finish('证据  src/classic.cpp 的 load、BIP、MFU、replay 和 examples。可用 Demo.html 分步复演。',y)
+ f.finish('证据  src/cache_model.h 的 load、bip_access、mfu_access 及 src/classic.c 的 replay、examples。可用 Demo.html 分步复演。',y)
 def scope(f):
  y=f.begin('缩短命中路径值得付出多少次缺失','实验与分析','预测    大缓存或更多路可以降低冲突和容量缺失，但每次访问都要支付更高的查询时间。')
  y=f.head(y,'表 5    固定两级 LRU、L2 阵列与 L1 行长','八例等权，时间单位 ns')
@@ -275,7 +275,7 @@ def uncertainty(f):
  y=f.bullet(y,'gesummv V7','两边均访问主存 26 次，一级缺失从 4,685 增至约 8,003。额外二级查询使平均时间增加 14.29%，是新样本最大相对损失。',9.85,15.8)
  y=f.bullet(y,'成组重采样','按 30 个程序有放回抽样 20,000 次，种子 2202。两种规模和两套方案一起取样，降幅的 2.5% 和 97.5% 分位数为 −0.720% 和 +3.124%。逐个去掉一个程序，降幅仍为 1.018% 至 2.081%。',9.8,15.7)
  y=f.note(y,'结论的边界','新 60 例中 33 胜、6 平、21 负。平均降幅为正，但区间跨零。现有证据仍无法排除参数对选型样本的依赖，也不能保证这套策略对其他应用有优势。','rust',size=9.6)
- f.finish('证据  src/compare.cpp、experiments/validation 下的 paired-training.csv、paired-new60.csv、uncertainty.csv 和 omit.csv。',y)
+ f.finish('证据  src/compare.c、experiments/validation 下的 paired-training.csv、paired-new60.csv、uncertainty.csv 和 omit.csv。',y)
 def costs(f):
  y=f.begin('主存越慢，二级判断失误越贵','讨论与结论','预测    拉长主存等待会放大 L2 缺失的影响。固定原参数，只改时间系数。')
  y=f.head(y,'表 10    主存敏感性','主测单位 ns，新数据相对两级 LRU 的降幅')
@@ -289,7 +289,7 @@ def costs(f):
  y=f.note(y+1,'控制开销结论的范围','表 11 汇总原主测的布线后估算。扩展 60 例复核的是课程阵列时间，未对新样本逐事件做布线后控制时序验证。没有实物芯片测量，不能据此保证硬件中依然占优。','rust',size=9.6)
  f.finish('证据  experiments/cost.csv、devices.csv、victim.csv 和 validation/summary.csv。主存出处见 [1]，控制逻辑参考 [3] 至 [5]。',y)
 def reproduce(f):
- y=f.begin('复现主测与独立检验','复现附录','在交付目录根部执行。Linux x86-64，g++ 支持 C++17，Python 3.10 或更新版本，无需联网。')
+ y=f.begin('复现主测与独立检验','复现附录','在交付目录根部执行。Linux x86-64，GCC 支持 C11 与 pthread，Python 3.10 或更新版本。')
  y=f.head(y,'表 12    可直接执行的入口','复算结果写入 reproductions，原始快照保持只读')
  y=f.table(y,['步骤','命令或路径','校验目标'],[
  ['完整性','sha256sum -c SHA256SUMS','核对包内数据和代码'],
@@ -298,7 +298,7 @@ def reproduce(f):
  ['逐条分析','experiments/validation/programs.csv','526 个实验实例的固定条件比较'],
  ['离线演示','Demo.html','选择地址、单步替换、对照和分组']],[83,217,211],'lll',pad=6)
  y=f.head(y,'数据与复现范围')
- y=f.bullet(y,'原始采集','采集锁和记录见 results/classic-v2、classic-v7。experiments/unpack.py 核对轨迹长度与散列。Linux GCC、Valgrind、Cachegrind 按锁内命令运行，未改动内核算法。')
+ y=f.bullet(y,'原始采集','采集锁和记录见 results/classic-v2、classic-v7。轨迹长度和散列见 experiments/traces.csv。Linux GCC、Valgrind、Cachegrind 按锁内命令运行，未改动内核算法。')
  y=f.bullet(y,'扩展条件','每个实例保存 17 行计数。阈值 0、1024 确定性回放各一次，32、128、256 各三种种子，148 六种。原种子 2202、1234567、314159265，新增 424242、987654321、20261218。')
  y=f.bullet(y,'复现范围','交付包带 8 条主测和 60 条新增轨迹。另以计数表汇总历史 466 例。其余历史轨迹及临时搜索文件未包含。不同地址布局或编译器会改变轨迹，因此主表以锁定文件为准。')
  y=f.note(y+5,'结论与限制','主测选择 BIP 与 MFU，受害者缓存关闭。扩大测试后，整体均值仍低于两级 LRU，部分输入却更慢。控制器成本是单独估算的，无法据此断言布线后仍领先两级 LRU。课程问答禁用 AI。')
