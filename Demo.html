@@ -1,157 +1,1102 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline';connect-src 'none'">
-<title>两级缓存 · BIP + MFU 与两级 LRU</title>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f5f7f9">
+<title>两级缓存实验室 · L1 BIP + L2 MFU</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#000;color:#f5f5f7;font:16px/1.48 'Microsoft YaHei',sans-serif;--a:#80f3d7;--b:#91909b;--g:linear-gradient(105deg,#73f1ff,#5bbcff 28%,#9183ff 60%,#ea8eff 89%,#ffc5e0);font-variant-numeric:tabular-nums}
-main{max-width:1120px;width:92vw;margin:auto;text-align:center;padding:0 0 18px}header,.line,nav,.tape,.actions,.ways{display:flex;align-items:center;justify-content:space-between;gap:10px}header{padding:26px 0 22px;border-bottom:1px solid #242428}b,.spectral{background:var(--g);color:transparent;background-clip:text;-webkit-background-clip:text}header b{font-size:29px;letter-spacing:-1px}button,select{font:inherit;font-size:15px;cursor:pointer;color:#d5d5da;background:none;border:0;padding:9px 18px;border-radius:30px}button:hover,button.active,select{background:#272729;color:#fff}button:disabled{opacity:.3;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #8ebcff}button.primary{background:#eaf4ff;color:#090b11;font-weight:bold;min-width:120px}button.primary:hover{background:var(--a)}nav{gap:4px}small,.muted{color:#a5a5ae}h1,h2,p{margin:0}h1{font-size:clamp(28px,4vw,50px);letter-spacing:-1.7px;font-weight:700;line-height:1.24;margin:36px auto 12px}p{font-size:clamp(16px,1.8vw,21px)}.mint{color:var(--a)}.bad{color:#ffac8a}.tape{margin:30px auto 0;gap:6px;width:min(840px,100%)}.tape button{line-height:1.3;min-width:0;padding:4px 0;flex:1;font-size:clamp(18px,2.25vw,32px);font-weight:bold;color:#777781;border-radius:10px}.tape small{font-size:12px;display:block;font-weight:400;color:#9999a5}.tape button.used{color:#c2c4cb}.tape button.current{color:#071824;background:var(--a)}.tape button.current small{color:#153645}
-.ways{margin:20px auto 12px;max-width:800px}.ways div{flex:1}.ways strong{font-size:clamp(86px,11vw,152px);line-height:1.14;display:block;letter-spacing:-5px}.ways p{margin:5px auto}.ways strong.bits{font-family:Consolas,monospace;letter-spacing:1px;font-size:clamp(56px,8vw,106px)}.ways div:first-child,.ways div:last-child{flex:.8}
-.actions{justify-content:center;flex-wrap:wrap;margin:26px 0 16px}.secondary{background:#1e1e22}footer{color:#878791;font-size:13px;text-align:center;margin-top:20px}.hint{font-size:14px;color:#a5a5af}#why{min-height:32px}.metrics{display:grid;grid-template-columns:1fr 1fr;align-items:center;margin:22px 0;gap:32px}.metric{font-size:clamp(46px,7.5vw,98px);line-height:1.2;font-weight:700;letter-spacing:-3px}.chart{padding:8px 0}.chart button{display:grid;grid-template-columns:136px 1fr 72px;width:100%;border-radius:6px;text-align:left;align-items:center;gap:13px;padding:8px 9px;font-size:14px}.chart button span:last-child{text-align:right}.axis{position:relative;height:18px;background:linear-gradient(90deg,#0000 49.7%,#686875 49.7% 50.3%,#0000 50.3%)}.axis i{position:absolute;top:4px;height:10px;background:var(--a);border-radius:3px}.axis i.negative{background:#ffac8a}.control{display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;margin:23px auto}.pad{margin-top:15px}.control input{accent-color:var(--a);vertical-align:middle}#mem{width:min(250px,48vw)}#memval{display:inline-block;width:73px}#cost{font-size:clamp(75px,11vw,148px);margin:32px auto 16px}.underline{padding:7px 10px;color:#8dccff}.flash{animation:appear .24s ease-out}@keyframes appear{from{opacity:.45;transform:translateY(7px)}to{opacity:1;transform:none}}
-@media(max-width:780px){.metrics{grid-template-columns:1fr;gap:18px}.tape{gap:2px}header{padding:15px 0 12px}header b{font-size:23px}button,select{font-size:14px;padding:8px 13px}nav button{padding:8px 10px}.line{flex-wrap:wrap;justify-content:center}.tape button{border-radius:6px}.tape small{font-size:10px}.ways{gap:3px;margin:24px auto}h1{margin-top:26px}.ways p{font-size:15px}.ways strong.bits{font-size:46px}.chart button{grid-template-columns:120px 1fr 66px;font-size:13px;gap:6px}.metric{letter-spacing:-2px}.actions{gap:6px}.actions button{padding:9px 13px}.actions button.primary{min-width:98px}}
-@media(max-width:430px){header{flex-wrap:wrap;justify-content:center;gap:5px}.tape{margin-top:24px}.actions{margin-top:20px}#why{min-height:48px}.ways strong{font-size:68px}.ways{margin-top:36px}h1{font-size:27px}nav button{font-size:13px}.hint{font-size:13px}.chart button{padding:8px 3px}}
-@media(prefers-reduced-motion:reduce){.flash{animation:none}}
-.mask{margin:30px auto;max-width:815px}.digits{display:grid;grid-template-columns:1.8fr repeat(8,1fr);align-items:center;font-size:22px;border-bottom:1px solid #252533;padding:7px 0}.digits strong{font-size:27px}.digits span{font-size:17px;color:#b7b7bd}.lit{color:#061b16;background:#7af7cb;border-radius:9px}.digits:first-child strong{font-size:17px}#offsets{gap:3px;margin-bottom:8px}#offsets button{color:#b8b8be}#offsets button.active{background:#263641;color:#8dd2ff}#first .actions{margin:18px auto}
-@media(max-width:660px){header{flex-wrap:wrap;justify-content:center}nav{order:3;width:100%;justify-content:center}nav button{padding:7px;font-size:13px}.digits span{font-size:12px}.digits strong{font-size:19px}#offsets button{padding:6px 10px}.digits{grid-template-columns:2.4fr repeat(8,1fr)}}
-@media(min-width:780px) and (max-height:810px){header{padding:15px 0}h1{margin-top:19px}.ways{margin:9px auto}.tape{margin-top:18px}.actions{margin:14px auto}.pad{margin-top:8px}footer{margin-top:8px}}
-.board{max-width:940px;margin:24px auto 12px}.rowhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:16px auto 8px;font-weight:bold;text-align:left;font-size:18px}.rowhead small{font-weight:400;text-align:right}.blocks,.bytegrid{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}.blocks button,.bytegrid button,.flips button{font-size:clamp(13px,1.4vw,18px);padding:7px 0;border-radius:4px;background:#1d1d22;min-width:0;font-variant-numeric:tabular-nums;transition:background .12s}.blocks button.label0{color:#c6abff;background:#342654}.blocks button.label16{background:#173d38;color:var(--a)}.blocks button.label32{background:#4a2b24;color:#ffb285}.blocks button.mark,.bytegrid button.mark,.flips button.mark{color:#071323;background:#79f7dc;font-weight:bold}.blocks button:hover,.bytegrid button:hover,.flips button:hover{box-shadow:inset 0 0 0 2px #fff}.bytegrid{grid-template-columns:repeat(8,minmax(0,1fr))}.bytegrid button{background:#213a3d;color:#d0f5ed;padding:13px 0}.location{margin:12px 0;font-size:clamp(20px,2.4vw,30px);font-weight:bold}.twoways{display:flex;max-width:535px;margin:16px auto;gap:5px}.twoways div{flex:1;border-radius:5px;padding:7px;font-size:22px;color:#071323;font-weight:700}.twoways small{font-size:14px;color:#121b28;font-weight:400;display:block}.colorA,.colorP{background:#c6abff}.colorB,.colorQ{background:#79f7dc}.colorC,.colorR{background:#ffb285}.flips{display:grid;grid-template-columns:1.9fr repeat(8,minmax(0,1fr));gap:4px;align-items:center;margin:8px auto}.flips button{font-size:24px}.flips span{color:#b6b6bf}#fliptext{font-size:18px;color:#bfbfc6}#flipvalue{font-size:clamp(42px,5.6vw,76px);letter-spacing:-2px;font-weight:bold;margin:10px auto}#delta{font-weight:bold}#changed{margin:14px auto}.mono{font-family:Consolas,monospace}.mask{margin:14px auto}.digits{padding:5px 0}#first .actions{margin:14px auto}#first #decision{margin-top:6px}#first .pad{margin:6px auto}.flips button small{font-size:11px;display:block}.flips .mark small{color:#16342c}.steps-label{margin-top:7px}.ways div:first-child,.ways div:last-child{padding:9px 0;border-radius:7px;color:#f5f5f7}.ways div:first-child strong,.ways div:last-child strong{color:inherit}.ways .vacant{background:#1d1d22;color:#adaeb5!important}.ways div p{font-weight:500}.ways div p .hint{color:inherit}.ways strong{font-size:clamp(60px,9vw,120px)}nav{flex-wrap:wrap;justify-content:center}nav button{font-size:15px;padding:9px 13px}
-@media(max-width:910px){header{flex-wrap:wrap;justify-content:space-between}nav{order:3;width:100%;gap:0}nav button{font-size:14px;padding:7px 12px}.blocks{grid-template-columns:repeat(8,minmax(0,1fr))}.board{margin-top:14px}.flips span{font-size:13px}.flips button{font-size:17px}.bytegrid button{font-size:13px}.rowhead{font-size:15px}.rowhead small{font-size:12px}.actions{margin:15px auto 10px}}
-@media(max-width:580px){nav{display:grid;grid-template-columns:1fr 1fr 1fr}.bytegrid{grid-template-columns:repeat(4,minmax(0,1fr))}.blocks button{font-size:13px;padding:7px 0}.flips{gap:2px}.flips span{font-size:11px}.flips button{padding:8px 0}.flips button small{font-size:9px}.rowhead{flex-wrap:wrap;gap:1px}.rowhead small{text-align:left}.ways p{font-size:14px}#fliptext{font-size:14px}.twoways div{font-size:18px}.arrow{display:none}h1{letter-spacing:-.8px}.location{font-size:19px}}
-@media(min-width:820px) and (max-height:830px){h1{font-size:38px;margin-top:20px}#first .control,.board{margin-top:10px}.blocks button{padding:4px 0}.bytegrid button{padding:7px 0}.actions,.twoways{margin:12px auto}.twoways div{padding:5px 0}.digits strong{font-size:21px}.mask{margin:8px auto}.location{margin:9px auto}.rowhead{margin:10px auto 8px}}
-select{max-width:100%;min-width:145px}.big{font-size:clamp(46px,7vw,87px);font-weight:700;letter-spacing:-.025em;margin:14px auto}.central{margin:18px auto;max-width:910px;min-height:65px}.num{font-size:clamp(23px,3vw,33px);font-weight:700}#chart{display:grid;gap:14px;text-align:left;max-width:850px;margin:26px auto}.axis{background:none;height:auto;display:grid;grid-template-columns:120px auto 132px;align-items:center;gap:12px}.axis div{background:#19191f;border-radius:6px;overflow:hidden}.axis span{display:block;height:18px;background:linear-gradient(90deg,#75edda,#7c88ff)}.axis:last-child span{background:#777b86}.axis output{text-align:right}footer{padding:12px 0}button:disabled{pointer-events:none}#notes{max-width:860px}h1{letter-spacing:-.02em}.ways strong{font-size:clamp(50px,7vw,90px)}.ways div{padding:5px}.ways{max-width:600px}.ways p{font-size:18px}header b{font-size:24px}#event{min-height:32px}.tape button{padding:6px 0}.tape small{font-size:14px}.ways div:last-child strong{color:#caa6ff}.ways div:first-child strong{color:var(--a)}@media(max-width:600px){header{padding:16px 0;justify-content:center}nav{grid-template-columns:1fr 1fr}nav button{width:100%}.axis{grid-template-columns:80px auto 92px;font-size:13px;gap:6px}.ways p{font-size:14px}select{width:100%}#chart{gap:18px}h1{font-size:26px}.actions button{padding:10px 14px}}.compare{display:grid;grid-template-columns:1fr 1fr;gap:7%;max-width:900px;margin:20px auto 18px}.casehead{padding:7px 8px;border-bottom:1px solid #444;display:flex;justify-content:space-between;align-items:center;color:var(--a);font-size:22px;font-weight:700}.casehead span+span{font-weight:400;color:#c7c7cd;font-size:16px}.compare>div+div .casehead{color:#b5b3ee}.ways{margin:8px auto 6px}.ways div{min-width:0}.ways strong{font-size:clamp(38px,5.5vw,76px)}.ways p{font-size:16px}.compare>div>p{font-size:19px;color:white;font-weight:600}.central{min-height:34px;margin:10px auto}.tape{margin-top:18px}#walk .actions{margin:12px auto}#walk h1{font-size:clamp(23px,3.2vw,39px);margin-top:18px}#notes{font-size:17px}#event{font-size:22px}.compare>div+div p[id^=d]{color:#f4f4fa}.compare small{color:#c6c6d3}.hint{font-size:14px}#batch{min-width:245px;text-align:center}
-@media(max-width:690px){.compare{gap:4%;margin:15px 0}.casehead{font-size:18px;padding:4px}.casehead span+span{font-size:13px}.ways div:first-child,.ways div:last-child{flex:1}.ways p{font-size:12px}.compare>div>p{font-size:14px}.ways small{font-size:13px}#event{font-size:18px}#notes{font-size:15px}#walk .actions button{font-size:13px;padding:8px 10px}#walk .actions{margin-bottom:18px}.tape small{font-size:12px}.hint{font-size:13px}.tape{margin-top:12px}.ways{margin-top:3px}.ways strong{letter-spacing:0}}
-@media(min-width:820px) and (max-height:830px){.ways strong{font-size:50px}.ways{margin:0 auto}.compare{margin:10px auto}.tape button{font-size:23px}.tape{margin-top:12px}.compare>div>p{font-size:17px}#notes{margin:5px auto;min-height:30px}#walk h1{margin:10px auto}header{padding:12px 0}}
-</style></head>
-<body><main>
-<header><b>两级缓存</b><nav id="tabs"><button onclick="view(0)">块与地址</button><button onclick="view(1)">L1 插入</button><button onclick="view(2)">L2 淘汰</button><button onclick="view(3)">实测对比</button></nav><small>CS2202　/　P3</small></header>
-<section hidden id="address">
-<h1 id="addrTitle">读地址 1040 时，数据在哪里？</h1>
-<p class="muted">先选一个 64 B 小块，再选其中的 8 B。试试 A、B、C，它们都映射到 L1 第 0 组。</p>
-<div class="board">
-<div class="rowhead"><span>L2　P 块，4 KiB</span><small>字节地址 0–4095　·　每格 64 B，数字是小块编号</small></div>
-<div class="blocks" id="pageCells" aria-label="L2 P 页里的 64 个小块"></div>
-<div class="rowhead"><span id="lineTitle"></span><small>每格 8 B，数字是块内偏移</small></div>
-<div class="bytegrid" id="byteCells"></div>
-</div><div class="location" id="addrCalc" aria-live="polite"></div>
-<p class="muted" id="addrGroup"></p>
-<div class="actions"><button class="secondary" onclick="focusBlock(16,8)">地址 1032</button><button class="secondary" onclick="focusBlock(16,16)">地址 1040</button><button class="primary" id="toB" onclick="useB()">看 L1 决策 →</button></div>
-<div class="hint">图中的 64 格都属于同一个 L2 块。L1 一次只装入所需的小块。</div>
-</section>
+:root{color-scheme:light;--ink:#17283b;--text:#41556a;--sub:#617386;--line:#dce4ea;--paper:#fff;
+ --green:#007966;--deep:#006757;--tint:#e8f7f1;--orange:#b54c10;--orangebg:#fff2e4;
+ --violet:#6656bc;--mono:"Cascadia Mono",Consolas,monospace;--ui:"Segoe UI","Noto Sans SC","Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f4f7f9;color:var(--ink);font:16px/1.55 var(--ui);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p,ul,ol{margin:0}
+button,select{font:inherit;font-weight:600;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button{border:0;background:none;padding:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:background .16s,color .16s,box-shadow .16s,transform .16s}
+button:disabled{opacity:.38;cursor:default}
+button:not(:disabled):active{transform:translateY(1px)}
+:focus-visible{outline:3px solid #2082cd;outline-offset:3px}
+svg{display:block;flex-shrink:0}
+.icon{width:1.22em;height:1.22em;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.9}
+.num,code,.key{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.wrap{width:min(1184px,92%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+.top,.brand,nav,.tools,.row,.controls,.facts,.simFoot,.scenario,.setHead,.caseName,.panelHead,.chipLabel,.route,.signal,.insight,.dataTools,.ranks>div,.statRow,.shelfHead,.frameCaption{display:flex;align-items:center}
+.top{height:74px;justify-content:space-between;gap:18px}
+.brand{gap:11px;white-space:nowrap;font-weight:750;font-size:20px;letter-spacing:-.5px}
+.brandmark{width:36px;height:36px;color:#fff}
+nav{height:100%;gap:clamp(20px,2.6vw,42px)}
+nav button{position:relative;color:var(--sub);font-size:16px;font-weight:550;height:100%;padding:0 3px}
+nav button:hover,.plain:hover,.iconBtn:hover{color:var(--green)}
+nav button[aria-pressed=true]{color:var(--green);font-weight:700}
+nav button[aria-pressed=true]::after{content:"";position:absolute;height:3px;background:var(--green);bottom:-1px;left:0;right:0;border-radius:3px 3px 0 0}
+.tools{gap:14px;color:var(--text)}
+.plain,.iconBtn{font-size:14px;font-weight:550}
+.iconBtn{width:38px;height:38px;border-radius:9px;font-size:16px}
+.iconBtn:hover{background:#eef4f5}
+.tools .iconBtn{border:1px solid var(--line)}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:clamp(22px,3.65vh,50px) 0 clamp(22px,3.1vh,38px)}
+h1{font-size:clamp(29px,2.65vw,38px);line-height:1.3;font-weight:750;letter-spacing:-.035em}
+h1 em{font-style:normal;color:var(--green)}
+.lead{margin-top:9px;color:var(--text);font-size:clamp(15px,1.18vw,17px)}
+.lead b{color:var(--green)}
+.arch{display:flex;align-items:center;gap:0;justify-content:space-between;width:350px;flex-shrink:0;margin-right:4px}
+.arch button,.arch .unit{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:58px;font-size:13px;line-height:1.2;color:#52677e;font-weight:600}
+.arch svg:not(.icon){width:63px;height:48px;overflow:visible}
+.arch .unit{cursor:default}
+.arch .active{color:var(--deep);font-weight:750}
+.arch button:hover{color:var(--green);transform:translateY(-2px)}
+.wire{width:100%;height:1.5px;background:#b0bfcc;position:relative;margin:-21px 4px 0}
+.wire:after{content:"";display:block;position:absolute;right:0;top:-3px;width:6px;height:6px;border:solid #9eadbd;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+.frame{border:1px solid var(--line);border-radius:20px;background:white;box-shadow:0 5px 18px #24375106,0 1px 2px #24375104;overflow:hidden}
+.seqTitle{display:flex;align-items:baseline;line-height:1.4;gap:14px;white-space:nowrap}
+.seqTitle strong{font-size:16px}
+.seqTitle small{font-size:14px;color:var(--sub);font-variant-numeric:tabular-nums}
+.seqTitle b{color:var(--green);font-weight:750}
+.scenario{display:grid;grid-template-columns:1fr auto;gap:12px;padding:17px clamp(20px,2.4vw,36px) 22px;border-bottom:1px solid var(--line)}
+#phase{display:none;color:var(--deep);font-size:13px}
+.tape{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(15px,2vw,28px)}
+.segment{position:relative}
+.segmentLabel{display:flex;gap:9px;align-items:center;font-size:13px;color:var(--sub);line-height:1.3;margin-bottom:10px}
+.segmentLabel span{font:500 13px var(--mono)}
+.segmentLabel:after{content:"";height:1px;flex:1;background:#e0e8ec}
+.segment.active .segmentLabel{font-weight:650;color:var(--green)}
+.segment.active .segmentLabel:after{background:#9fdbcb}
+.steps{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(4px,.45vw,7px)}
+.token{font:600 19px/1 var(--mono);height:41px;min-width:0;border:1px solid #d9e1e8;border-radius:9px;color:#60758a;background:#f9fbfd;position:relative;gap:0}
+.combo .token{font-size:16px}
+.token sub,.blockKey sub,.miniBlock sub{font-size:.52em;vertical-align:baseline;position:relative;top:.3em;line-height:0}
+.token.past{background:#e8f7f2;color:#077460;border-color:#c4e6da}
+.token[aria-current=step]{background:var(--green);color:#fff;border-color:var(--green);box-shadow:0 0 0 4px #d6ede6}
+.token:not([aria-current=step]):hover{border-color:var(--green);color:var(--green);transform:translateY(-2px)}
 
-<section id="walk" hidden>
-<h1 id="rule"></h1><p class="muted" id="desc"></p>
-<div class="tape" id="tape"></div>
-<div class="compare">
-<div><div class="casehead"><span id="which"></span><span id="count1"></span></div>
-<div class="ways"><div><small>路 0</small><strong id="w0"></strong><p id="f0"></p></div><div><small>路 1</small><strong id="w1"></strong><p id="f1"></p></div></div><p id="our"></p></div>
-<div><div class="casehead"><span>LRU</span><span id="count2"></span></div>
-<div class="ways"><div><small>路 0</small><strong id="l0"></strong><p id="d0"></p></div><div><small>路 1</small><strong id="l1"></strong><p id="d1"></p></div></div><p id="their"></p></div>
-</div>
-<div aria-live="polite"><p id="event" class="num"></p><p id="notes" class="central muted"></p></div>
-<div class="actions"><button class="secondary" onclick="step(0)">重置</button><button id="prev" onclick="step(k-1)">上一步</button><button class="primary" id="next" onclick="step(k+1)">下一步</button><button class="secondary" id="fork" onclick="swap()"></button></div>
-<p class="hint" id="lesson"></p>
-</section>
-<section id="test" hidden>
-<h1>同一批访存，哪套方案更快？</h1>
-<p class="muted">每组测试使用相同硬件和访存轨迹，比较 BIP + MFU 与两级 LRU 的平均访问时间。</p>
-<div class="actions"><select aria-label="测试组" id="batch" onchange="plot()"></select></div>
-<p id="result" class="big spectral" aria-live="polite"></p>
-<p id="tally"></p>
-<div id="chart"></div>
-<p class="central muted" id="interval"></p>
-<div class="actions"><button class="secondary" onclick="pick('training')">原 8 例</button><button class="secondary" onclick="pick('other26')">另 26 个程序</button><button class="primary" onclick="pick('new60')">新 60 例</button></div>
-<p class="hint">降幅 = 1 − 设计平均时间 / 对照平均时间。各例等权，按程序成组重采样。两级 LRU 为对照。</p>
-</section>
-<footer>CS2202 计算机组成原理　·　数据来自本地实验　·　OpenAI Codex 辅助制作</footer>
+.controls{margin-left:auto;gap:10px}
+.btn,select{border:1px solid #d9e1e8;background:#fff;border-radius:10px;font-size:15px;min-height:43px;padding:0 16px;box-shadow:0 1px 2px #29384707;line-height:1.3}
+.btn:not(:disabled):hover,select:hover{border-color:#aec3c9;background:#f7fafb}
+.btn.primary{background:var(--green);border-color:var(--green);color:white}
+.btn.primary:not(:disabled):hover{background:#006455;border-color:#006455}
+.controls .btn{min-width:98px}
+.controls .iconBtn{color:var(--sub);font-size:17px}
+.split{display:grid;grid-template-columns:1fr 1fr;position:relative}
+.split:after{content:"";position:absolute;top:0;bottom:0;left:50%;border-left:1px solid var(--line)}
+.versus{position:absolute;left:50%;top:50%;width:41px;height:41px;display:grid;place-items:center;transform:translate(-50%,-50%);background:white;border:1px solid var(--line);border-radius:50%;z-index:1;color:#728396;font:600 14px var(--mono);font-style:italic}
+.panel{min-width:0;padding:clamp(20px,3vh,34px) clamp(25px,2.7vw,40px) clamp(20px,2.9vh,30px);--color:var(--green);--light:#ebf9f3;--edge:#9fd7c4;--base:#c8ecdf;--spot:#d9f1e8}
+.panel.right{--color:var(--violet);--light:#f2f0ff;--edge:#c3bcee;--base:#dfdbfa;--spot:#e8e5fc}
+.panelHead,.setHead,.shelfHead,.statRow,.simFoot,.frameCaption{justify-content:space-between;gap:12px}
+.caseName{gap:11px}
+.caseName h2{font:700 26px/1.2 var(--ui);color:var(--color);letter-spacing:-.04em}
+.caseName>span{color:var(--text);font-size:15px;font-weight:500}
+.counts{color:var(--sub);font-size:14px;display:flex;align-items:baseline;gap:5px;white-space:nowrap}
+.counts b{font:600 17px var(--mono);color:var(--ink)}
+.counts i{height:13px;width:1px;align-self:center;background:var(--line);margin:0 7px}
+.rack{display:grid;grid-template-columns:1fr 1fr;gap:clamp(12px,1.55vw,22px);margin:clamp(16px,2.5vh,28px) 0 clamp(20px,3vh,36px);padding-bottom:7px;position:relative}
+.plate{position:relative;border:1.5px solid var(--edge);background:linear-gradient(135deg,#ffffff75,transparent 75%),var(--light);box-shadow:0 6px 0 -1px var(--base),0 7px 0 0 var(--edge),0 12px 14px -10px #213f5438,inset 0 1px 0 #fff;border-radius:15px;color:var(--color);
+ height:clamp(150px,21.8vh,205px);display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;isolation:isolate}
+.plate::after{content:"";position:absolute;top:0;left:0;bottom:0;right:0;background:radial-gradient(currentColor .9px,transparent 1px) 0 0/9px 9px;opacity:.15;mask-image:linear-gradient(315deg,black,transparent 33%);pointer-events:none}
+.plate.out{--edge:#efb887;--base:#ffe0bc;--light:#fff3e6;--color:var(--orange);--spot:#ffe5ca}
+.plate.empty{box-shadow:inset 0 3px 6px #24375108;--color:#91a1af;background:#f8fafc;border:1.5px dashed #cfd8e1}
+.way,.pin{position:absolute;top:12px;line-height:1}
+.way{left:15px;font-size:13px;font-weight:600}
+.pin{right:14px;font-size:17px}
+.blockKey{font:650 clamp(55px,8.1vh,78px)/1.15 var(--mono);letter-spacing:-.04em;margin-top:5px}
+.footnote{font-size:15px;font-weight:600;line-height:1.4;margin-top:5px}
+.stamp{position:absolute;top:10px;right:12px;display:flex;align-items:center;border-radius:6px;padding:2px 7px;background:var(--spot);font:600 14px var(--ui)}
+.ghost{position:absolute;font:650 46px/1 var(--mono);animation:leave .4s ease-in forwards}
+.enter{animation:arrive .42s cubic-bezier(.25,.8,.25,1) both}
+.held{animation:bump .45s ease-out}
+@keyframes leave{to{transform:translateY(-76px) scale(.7);opacity:0}}
+@keyframes arrive{from{opacity:0;transform:translateY(45px)}to{opacity:1;transform:translateY(0)}}
+@keyframes bump{40%{transform:scale(1.18)}}
+.signal{gap:11px;min-height:30px;font-size:clamp(15px,1.16vw,17px);color:#32495d}
+.tag{font-size:14px;font-weight:650;color:var(--green);background:var(--tint);padding:3px 10px;border-radius:7px;flex:none}
+.miss{color:var(--orange);background:var(--orangebg)}
+.neutral{color:var(--sub);background:#ecf1f5}
+.insight{margin:0 clamp(23px,2.7vw,40px) clamp(22px,3.4vh,38px);background:#edf8f5;border:1px solid #d2ece3;padding:clamp(16px,2.2vh,24px) clamp(17px,1.9vw,28px);border-radius:14px;gap:16px}
+.insight h3{font-size:19px;line-height:1.4;color:#105b50}
+.insight p{font-size:15px;line-height:1.65;color:#395d5c;margin-top:4px}
+.bulb{display:grid;place-items:center;border-radius:50%;background:#d5f0e7;color:var(--green);width:42px;height:42px;font-size:20px;flex:none}
+.insight button{flex:none;margin-left:auto;color:var(--deep);border-color:#b8d9cd;font-size:14px}
+.simFoot{padding:18px 4px 26px;color:var(--sub);font-size:14px}
+.facts{gap:12px;flex-wrap:wrap}
+.facts .plain{color:var(--green)}
+.shortcut{display:flex;gap:8px;align-items:center;font-size:13px;white-space:nowrap}
+kbd{font:13px var(--ui);display:inline-block;padding:1px 7px;background:white;color:#54687e;border:1px solid #d9e1e8;border-bottom-width:2px;border-radius:5px}
+
+
+.layer{display:grid;grid-template-columns:90px 1fr 1fr;gap:12px;align-items:stretch;position:relative;margin-top:17px}
+.layer+.layer{margin-bottom:21px}
+.chipLabel{flex-direction:column;justify-content:center;align-items:flex-start;gap:4px}
+.chipLabel strong{font-size:16px}
+.chipLabel small{color:var(--sub);font-size:13px}
+.miniBlock{position:relative;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:11px 1px;gap:4px;background:var(--light);color:var(--color);border:1px solid var(--edge);border-radius:11px;box-shadow:0 3px var(--base)}
+.miniBlock b{font:600 29px/1.1 var(--mono)}
+.miniBlock.out{background:var(--orangebg);color:var(--orange);border-color:#f5c79f;box-shadow:0 3px #ffe3cc}
+.miniBlock small{font-size:13px;font-weight:550}
+.miniBlock.empty,.skipped .miniBlock{background:#f6f8fa;color:#657382;border-color:#dfe6ed;box-shadow:0 3px #e5eaf0}
+.route{gap:9px;flex-wrap:wrap}
+.route .num{margin-left:auto;font-size:15px}
+.route .icon{color:#75899a;width:15px}
+
+/* Experiment and address views */
+.dataTools{gap:8px;justify-content:space-between;flex-wrap:wrap}
+.dataTools select{max-width:100%;font-size:14px}
+.toggle{display:flex;gap:3px;border:1px solid var(--line);padding:4px;border-radius:11px;background:white}
+.toggle button{font-size:14px;padding:7px 14px;border-radius:8px;color:var(--sub)}
+.toggle button[aria-pressed=true]{color:white;background:var(--green)}
+.resultGrid{display:grid;grid-template-columns:.95fr 1.65fr;align-items:center}
+.outcome,.rankBox,.shelf,.memory{padding:26px 32px}
+.outcome h2,.shelf h2,.memory h2{font-size:20px}
+.outcome .score{display:block;font:650 clamp(36px,3.4vw,50px)/1.3 var(--mono);letter-spacing:-.04em;margin:8px 0;color:var(--green)}
+.bad,.score.bad,.outcome .score.bad{color:var(--orange)}
+.outcome p,.shelf p,.memory p,.dialogBody p{color:var(--text);font-size:15px;line-height:1.75}
+.rankBox{border-left:1px solid var(--line)}
+.ranks>div{font-size:15px;display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:12px;padding:10px 14px;border-bottom:1px solid #e8edf1;justify-items:end}
+.ranks>div>:first-child{justify-self:start}
+.ranks>div:first-child{color:var(--sub);font-size:14px}
+.ranks>div.best{background:#e9f7f2;color:var(--deep);border-radius:8px;border-color:transparent;font-weight:bold}
+.ranks>div:last-child{border-bottom:none}
+.ranks b{font-size:12px;margin-left:9px}
+#evidence .insight{margin:0 30px 25px}
+.shelf{margin-top:18px;margin-bottom:25px}
+.shelf>.shelfHead{margin-bottom:14px;flex-wrap:wrap}
+.shelf select{font-size:14px;min-height:38px;max-width:100%}
+.statRow{padding-top:13px;font-size:15px}
+.statRow span:last-child{font-weight:600}
+.meter{display:flex;gap:0;height:11px;border-radius:3px;overflow:hidden;margin:6px 0 12px}
+.meter i{background:#419b8a;min-width:0}
+.meter i:first-child{background:#92a6bb}
+.meter i:last-child{background:#354966}
+.model{display:flex;gap:15px;flex-wrap:wrap;margin-top:15px;font-size:14px;color:var(--text)}
+.model i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+#source{padding:14px 0 28px;color:var(--sub);font-size:13px;overflow-wrap:anywhere}
+.memory .shelfHead small{color:var(--sub)}
+.memgrid{display:grid;gap:6px;margin:18px 0;grid-template-columns:repeat(16,minmax(0,1fr))}
+.memgrid button{background:#f0f4f8;color:var(--text);border-radius:6px;font:500 15px var(--mono);height:42px;border:1px solid transparent}
+.memgrid button.alias{color:var(--deep);background:#dff4ed;border-color:#aedfd0}
+.memgrid button[aria-pressed=true],.memgrid button:hover{background:var(--green);color:white}
+.memgrid.bytes{grid-template-columns:repeat(8,minmax(0,1fr))}
+.memory .setHead{margin:22px 0 10px}
+.memory .insight{margin:20px 0 0}
+.memory .btn{min-height:39px}
+.memory .row{gap:10px}
+dialog{border:0;padding:0;border-radius:18px;box-shadow:0 20px 90px #0c254530;width:min(680px,94%);max-height:90dvh;color:var(--ink)}
+dialog::backdrop{background:#11243669;backdrop-filter:blur(4px)}
+.dialogTop{position:sticky;top:0;background:white;z-index:1;padding:16px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+.dialogTop h2{font-size:21px}
+.dialogBody{padding:22px 26px 27px}
+.dialogBody h3{font-size:17px;color:var(--deep);margin-bottom:5px}
+.dialogBody p+h3,.dialogBody table+h3{margin-top:20px}
+.dialogBody table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0 18px;font-variant-numeric:tabular-nums}
+td,th{padding:6px;text-align:right;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left}
+tr.highlight{background:#e9f7f2;color:var(--deep);font-weight:700}
+.dialogBody .ratio{display:flex;height:12px;background:#f6bb7b;border-radius:3px;margin:12px 0}
+.ratio i{width:14.453125%;background:#22977e;border-radius:3px 0 0 3px}
+dialog .primary{margin-top:18px}
+@media(min-width:981px) and (max-height:785px){
+ .top{height:60px}.hero{padding:17px 0}.lead{margin-top:5px}h1{font-size:31px}.scenario{padding-top:15px;padding-bottom:15px}
+ .panel{padding-top:17px;padding-bottom:16px}.plate{height:145px}.rack{margin-top:14px;margin-bottom:18px}
+ .insight{margin-bottom:20px;padding:13px 18px}.simFoot{padding-top:13px}.layer{margin-top:12px}.layer+.layer{margin-bottom:16px}.miniBlock{padding:7px 1px}
+}
+@media(max-width:1160px){
+ .wrap{width:94%}.top{gap:14px}nav{gap:22px}.arch{width:300px}.arch svg:not(.icon){width:57px}.scenario{gap:18px;padding-inline:22px}.controls{gap:7px}.controls .btn{padding:0 12px;min-width:88px}
+ .arch .unit,.arch button{min-width:50px}
+ .panel{padding-inline:26px}.route{gap:6px}.tag{padding-inline:7px}
+}
+@media(max-width:980px){
+ .top{height:65px}.brand{font-size:18px}.brandmark{width:31px}.tools{gap:9px}.tools .plain span{display:none}.tools .plain{padding:6px;font-size:16px}
+ nav{gap:16px}nav button{font-size:15px}.arch{width:267px}.arch button,.arch .unit{min-width:45px;font-size:12px}.arch svg:not(.icon){width:49px;height:42px}
+ .scenario{gap:14px;padding:16px 18px}.controls .btn{min-width:44px;padding:0 11px}
+ .controls .playLabel,.controls .prevLabel{display:none}.seqTitle strong{font-size:15px}
+ .panel{padding:20px}.versus{width:31px;height:31px;font-size:12px}
+ .caseName{gap:6px}.caseName h2{font-size:22px}.caseName>span{font-size:13px}.counts{gap:3px;font-size:13px}.counts i{margin:0 4px}
+ .layer{grid-template-columns:66px 1fr 1fr;gap:9px}.chipLabel strong{font-size:14px}.route .num{font-size:13px}
+ .plate{height:155px}.signal{gap:7px;font-size:14px}.insight{margin:0 20px 20px;padding:15px;gap:10px}
+ .insight h3{font-size:17px}.insight p{font-size:14px}.bulb{display:none}.insight .btn{padding:0 10px}
+ .outcome,.rankBox,.memory,.shelf{padding:20px}.ranks>div{font-size:14px;padding:9px}.ranks b{margin-left:5px}
+ .memgrid{grid-template-columns:repeat(8,1fr)}.memgrid.bytes button{font-size:13px}.simFoot{font-size:13px}.facts{gap:8px}
+}
+@media(max-width:790px){
+ .top{flex-wrap:wrap;justify-content:space-between;height:auto;padding-top:12px;gap:6px}
+ nav{order:3;width:100%;height:46px;justify-content:space-between;gap:6px}nav button{font-size:15px}
+ .tools .plain span{display:inline}.tools .plain{font-size:14px}.hero{padding:21px 0}.arch{display:none}
+ .scenario{display:grid;grid-template-columns:1fr auto;gap:15px;padding:16px 20px}
+ .seqTitle small{margin-top:2px}.controls .playLabel,.controls .prevLabel{display:inline}
+
+ .panelHead{flex-wrap:wrap;gap:5px}.caseName>span{display:none}.panel{padding:17px}.rack{gap:10px;margin:13px 0 19px}
+ .plate{height:134px}.blockKey{font-size:46px}.pin{font-size:14px}.footnote{font-size:13px}
+ .way{left:10px;font-size:12px}.stamp{font-size:12px;padding:1px 4px;right:8px}.signal{min-height:44px;align-items:flex-start}
+ .simFoot{align-items:flex-start}.shortcut{display:none}.resultGrid{grid-template-columns:1fr}.rankBox{border-left:0;padding-top:0}
+ .layer{grid-template-columns:1fr 1fr}.chipLabel{flex-direction:row;justify-content:space-between;align-items:center;grid-column:1/3}
+ .ranks>div{font-size:15px}.memory .shelfHead,.memory .setHead{flex-wrap:wrap}.memory .shelfHead small{font-size:13px}
+}
+@media(max-width:620px){
+ .wrap{width:94%}.brand{font-size:17px;gap:7px}.brandmark{width:29px;height:29px}.tools{gap:4px}.tools .iconBtn{border:none}.tools .plain{font-size:13px}nav button{font-size:clamp(12px,3.65vw,15px);padding:0}nav{gap:4px}
+ h1{font-size:clamp(23px,6.35vw,30px)}.lead{font-size:14px;margin-top:6px;line-height:1.6}.hero{padding:16px 2px}
+ .frame{border-radius:15px}.scenario{padding:12px;gap:12px}.controls{gap:5px}.controls .btn{padding:0 10px;min-height:40px;min-width:40px;font-size:14px;gap:4px}
+ .controls .playLabel,.controls .prevLabel{display:none}.controls .iconBtn{width:32px}.seqTitle strong{font-size:14px}.seqTitle small{font-size:12px}
+
+ .split{grid-template-columns:1fr}.split:after,.versus{display:none}.panel{padding:13px 15px}.panel.right{border-top:1px solid var(--line)}
+ .caseName h2{font-size:20px}.caseName>span{display:block;font-size:12px}.counts b{font-size:15px}.counts{font-size:12px}
+ .rack{margin:10px 0 13px;gap:12px}.plate{height:98px;border-radius:10px;box-shadow:0 4px 0 -1px var(--base),0 5px 0 0 var(--edge)}
+ .blockKey{font-size:39px;margin-top:1px}.way,.pin,.stamp{top:7px}.pin{right:9px}.footnote{margin:3px 0 0;font-size:12px}
+ .signal{min-height:23px;font-size:13px;align-items:center}.tag{font-size:12px;padding:2px 6px}.insight,#evidence .insight{margin:0 12px 13px;flex-wrap:wrap;padding:12px}
+ .insight h3{font-size:16px}.insight p{font-size:13px}.insight .btn{margin-left:0;min-height:37px;font-size:13px}
+ .facts,.facts .plain{font-size:12px}.simFoot{padding-top:12px}.facts{gap:6px}
+ .layer{grid-template-columns:65px 1fr 1fr;gap:8px;margin-top:9px}.chipLabel{flex-direction:column;justify-content:center;align-items:flex-start;grid-column:auto}
+ .miniBlock{padding:5px 0;gap:0}.miniBlock b{font-size:22px}.miniBlock small{font-size:11px}.layer+.layer{margin-bottom:12px}.route{gap:3px}
+ .outcome,.shelf,.rankBox,.memory{padding:14px}.rankBox{padding-top:0}.ranks>div,.ranks>div:first-child{font-size:12px;gap:4px;padding:9px 4px}
+ .ranks b{display:none}.outcome p,.shelf p,.memory p,.dialogBody p,.statRow{font-size:13px}
+ .outcome h2,.shelf h2,.memory h2{font-size:18px}.dataTools select,.toggle button{font-size:13px}.toggle button{padding:6px 9px}
+ .memgrid,.memgrid.bytes{grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}.memgrid button{font-size:12px;height:35px}.memgrid button.alias{font-size:10px}
+ .memgrid.bytes{grid-template-columns:repeat(4,1fr)}.memory .btn{font-size:13px;padding:0 10px}.memory .setHead,.memory .shelfHead{gap:5px}.memory .insight{margin:10px 0 0}
+ .dialogTop,.dialogBody{padding:15px}.dialogTop h2{font-size:18px}.dialogBody table{font-size:12px}td,th{padding:6px 3px}
+}
+@media(max-width:365px){
+ .caseName>span{display:none}.controls .btn{padding:0 7px;min-width:36px}.scenario{gap:8px}
+ .tools .plain span{display:none}.ranks>div{font-size:11px}.tag{padding:2px 4px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}.ghost{display:none}}
+.arch.batchTools{width:auto;max-width:100%;min-width:210px;margin:0}.batchTools .dataTools{min-width:0;max-width:100%}.batchTools .dataTools{flex-direction:column;align-items:stretch}.batchTools select{min-height:35px}
+@media(max-width:790px){.hero:has(.batchTools){flex-wrap:wrap}.arch.batchTools{display:flex;width:100%}.batchTools .dataTools{flex-direction:row;align-items:center;justify-content:flex-start;width:100%}.dataTools .toggle{flex-shrink:0}.dataTools select{min-width:0;flex:auto}}
+@media(min-width:981px) and (min-height:851px) and (max-height:970px){
+ .top{height:68px}.hero{padding-block:24px}.scenario{padding-block:14px 18px;gap:10px}
+ .panel{padding-block:22px}.plate{height:clamp(160px,19.5vh,195px)}.rack{margin-block:18px 22px}
+ .insight{margin-bottom:23px;padding-block:16px}.simFoot{padding-block:14px}
+}
+@media(min-width:981px) and (max-height:850px){
+ .scenario{padding-block:12px 15px;gap:9px}.token{height:37px}.segmentLabel{margin-bottom:8px}
+ .top{height:60px}.hero{padding-block:16px}.rack{margin-block:14px 17px}.plate{height:clamp(127px,18.7vh,159px)}
+ .panel{padding-block:16px}.insight{padding-block:13px;margin-bottom:18px}.simFoot{padding-block:12px}
+}
+@media(min-width:981px) and (max-width:1150px){
+ .tape{gap:17px}.token{height:37px}.combo .token{font-size:14px}.steps{gap:4px}
+}
+@media(max-width:980px){
+ .tape{grid-template-columns:1fr;gap:7px}
+ .segment{display:grid;grid-template-columns:162px 1fr;align-items:center;gap:9px}
+ .segmentLabel{font-size:12px;margin:0;gap:6px}.segmentLabel span{font-size:12px}
+ .steps{gap:7px}.token{height:33px;font-size:17px;border-radius:7px}
+ .token[aria-current=step]{box-shadow:0 0 0 3px #d6ede6}
+}
+@media(max-width:620px){
+ .segment{grid-template-columns:1fr}.segmentLabel{display:none}
+ .seqTitle{display:grid;gap:1px}.seqTitle small{margin:0}
+ .combo .token{font-size:15px}.steps{gap:5px}.token{height:35px}.tape{gap:6px}
+ .seqTitle strong{display:none}#phase{display:block;white-space:normal;font-size:12px;font-weight:650}
+}
+@media(max-width:365px){.combo .token{font-size:13px}.steps{gap:4px}#phase{font-size:11px}}
+/* Each visit has two horizontal queues. The left item is always MRU. */
+.withQueue .tape{--key:51px;--phaseGap:clamp(12px,1.35vw,19px);grid-template-columns:var(--key) repeat(3,minmax(0,1fr));gap:var(--phaseGap)}
+.withQueue .segment{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;row-gap:6px}
+.withQueue .segment:first-child{grid-column:span 2;grid-template-columns:var(--key) minmax(0,1fr);column-gap:var(--phaseGap)}
+.withQueue .segmentLabel{margin:0 0 2px}
+.withQueue .steps{gap:4px}
+.historyTitle,.accessKey{font-size:13px;font-weight:600;line-height:1.3;color:var(--text)}
+.historyTitle{color:var(--ink);margin-bottom:2px}
+.historyKey,.historyRow{--hue:var(--deep);--wash:#edf8f4;--stroke:#8bcebd}
+.historyKey.lru,.historyRow.lru{--hue:#5748ab;--wash:#f3f1fe;--stroke:#b8b1e7}
+.historyKey{font-size:16px;color:var(--hue)}
+.queueStep{display:flex;gap:3px;height:31px;min-width:0;line-height:1;color:var(--hue);font:600 15px/1 var(--mono);border-radius:6px;background:var(--wash)}
+.queueStep i{width:5px;height:5px;transform:translateX(-.6px) rotate(45deg);border:solid #738798;border-width:1.4px 1.4px 0 0}
+.queueStep span:last-child{color:var(--orange)}
+.queueStep .vacant:last-child{color:#8798a9}
+.queueStep:hover{box-shadow:inset 0 0 0 1px var(--stroke)}
+.queueStep[aria-current=step]{background:white;box-shadow:inset 0 0 0 2px var(--hue)}
+.readKey{display:none}
+.withQueue .readKey{display:inline-flex;gap:8px;align-items:center;margin-left:6px;padding-left:20px;border-left:1px solid var(--line);color:var(--deep);font-size:14px;font-weight:600;line-height:1.25}
+.readKey b{color:var(--orange);font-weight:600}.readKey .icon{color:var(--sub);width:19px}
+.priorityQueue{grid-template-columns:1fr 28px 1fr;gap:6px;align-items:center;margin-block:16px 21px}
+.priorityQueue>.icon{width:100%;height:28px;stroke-width:1.65;color:#72869b}
+.priorityQueue .plate{height:clamp(143px,18.8vh,194px)}
+.queueRank{position:absolute;top:12px;left:14px;font-size:14px;font-weight:700;line-height:1}
+.queueItem{display:grid;place-items:center;width:100%;height:100%;position:relative}
+.priorityQueue .way{right:14px;left:auto;font-weight:500}
+.priorityQueue .blockKey{font-size:clamp(47px,7.5vh,68px);margin:0;line-height:1}
+.priorityQueue .footnote{display:flex;align-items:center;gap:6px;position:absolute;bottom:10%;margin:0}
+.priorityQueue .ghost{z-index:2}
+.priorityQueue .plate.empty .queueRank{color:var(--sub)}
+@media(max-width:1060px){.lead .fraction{display:none}}
+@media(min-width:791px){
+ .withQueue .segment:not(:first-child) :is(.historyTitle,.accessKey,.historyKey){display:none}
+ .withQueue .scenario{padding-block:12px 15px}
+}
+@media(min-width:791px) and (max-height:940px){
+ .withQueue .panel{padding-block:16px}
+ .withQueue .insight{margin-bottom:17px;padding-block:13px}
+ .withQueue .token{height:36px}
+ .withQueue .queueStep{height:29px}
+}
+@media(min-width:791px) and (max-height:800px){
+ .withQueue .scenario{padding-block:10px 12px;gap:8px}
+ .withQueue .segment{row-gap:5px}
+ .withQueue .panel{padding-block:12px}
+ .withQueue .insight{margin-bottom:14px;padding-block:10px}
+ .withQueue .simFoot{padding-block:9px}
+ .withQueue .token{height:33px}
+ .withQueue .queueStep{height:27px}
+ .priorityQueue{margin-block:11px 15px}
+ .priorityQueue .plate{height:clamp(116px,16.7vh,134px)}
+ .priorityQueue .blockKey{font-size:48px}
+ .priorityQueue .footnote{bottom:7%;font-size:14px}
+ .queueRank,.priorityQueue .way{top:10px}
+}
+@media(min-width:791px) and (max-height:745px){
+ body:has(.withQueue) .top{height:56px}
+ .hero:has(+ .withQueue){padding-block:12px}
+ .withQueue .simFoot{padding-block:6px}
+ .withQueue .caseName h2{font-size:24px}
+}
+@media(min-width:791px) and (max-width:1160px){
+ .withQueue .steps{gap:3px}.queueStep{font-size:14px;gap:2px}
+ .queueStep i{width:4px;height:4px}
+}
+@media(max-width:980px){
+ .priorityQueue{grid-template-columns:1fr 20px 1fr;gap:4px}
+ .priorityQueue .plate{height:128px}
+ .priorityQueue .blockKey{font-size:45px}
+ .queueRank{left:9px;font-size:12px}.priorityQueue .way{right:9px;font-size:12px}
+ .withQueue .readKey{font-size:13px;gap:5px;margin:0;padding-left:12px}
+}
+@media(min-width:791px) and (max-width:980px){
+ .hero:has(+ .withQueue){padding-block:14px}
+ .withQueue .tape{--key:42px;--phaseGap:9px}
+ .withQueue .token{height:31px;border-radius:6px}
+ .withQueue .token[aria-current=step]{box-shadow:0 0 0 2px #d6ede6}
+ .withQueue .segment{row-gap:5px}
+ .queueStep{font-size:13px;gap:1px}
+ .queueStep[aria-current=step]{box-shadow:inset 0 0 0 1.5px var(--hue)}
+ .historyKey{font-size:14px}
+}
+@media(max-width:790px){
+ .withQueue .readKey{display:none}
+ .withQueue .tape{grid-template-columns:minmax(0,1fr);gap:12px;--key:54px;--phaseGap:10px}
+ .withQueue .tape .segment{grid-column:auto;grid-template-columns:var(--key) minmax(0,1fr);column-gap:var(--phaseGap);row-gap:4px}
+ .withQueue .segmentLabel{display:flex}
+ .priorityQueue{margin-block:12px 15px}
+ .priorityQueue .plate{height:112px}
+ .priorityQueue .blockKey{font-size:40px}
+ .priorityQueue .footnote{bottom:7%}
+ .queueRank,.priorityQueue .way{top:9px}
+}
+@media(max-width:620px){
+ .withQueue .tape{--key:40px;--phaseGap:6px;gap:9px}
+ .withQueue .steps{gap:3px}.withQueue .token{height:29px;font-size:15px;border-radius:6px}
+ .withQueue .token[aria-current=step]{box-shadow:0 0 0 2px #d6ede6}
+ .withQueue .queueStep{font-size:13px;gap:2px;height:25px;border-radius:5px}
+ .queueStep i{width:4px;height:4px}
+ .historyKey{font-size:13px}.historyTitle,.accessKey{font-size:12px}
+ .priorityQueue{margin-block:9px 11px}
+ .priorityQueue .plate{height:97px}
+ .priorityQueue .blockKey{font-size:34px}
+ .priorityQueue .footnote{font-size:12px;gap:4px}
+ .queueRank,.priorityQueue .way{top:7px}
+}
+@media(max-width:365px){
+ .withQueue .queueStep{gap:1px}.queueStep[aria-current=step]{box-shadow:inset 0 0 0 1.5px var(--hue)}
+}
+/* The full queue is a separate, no-eviction replay. Its middle ranks stay visible. */
+.withQueue:not(.showHistory) :is(.historyTitle,.accessKey,.historyKey,.historyRow){display:none}
+.withQueue:not(.showHistory) .tape{grid-template-columns:repeat(3,minmax(0,1fr))}
+.withQueue:not(.showHistory) .tape .segment{grid-column:auto;grid-template-columns:minmax(0,1fr)}
+.fullWrap{display:none}
+.withQueue .fullWrap{display:block;border-bottom:1px solid var(--line);background:#f8fbfc;padding:10px clamp(20px,2.7vw,40px) 13px}
+.withQueue .simFoot{padding-block:8px}
+.fullHeader{display:flex;align-items:center;gap:14px;font-size:16px;margin-bottom:10px}
+.fullHeader span{font-size:14px;color:var(--text)}
+#historyToggle{margin-left:auto;color:var(--deep);font-size:13px;gap:5px;min-height:26px}
+#historyToggle:hover{text-decoration:underline}
+#historyToggle .icon{transform:rotate(90deg)}
+#historyToggle[aria-expanded=true] .icon{transform:rotate(-90deg)}
+#fullQueue{display:grid;grid-template-columns:1fr 1fr;gap:clamp(40px,5.4vw,80px)}
+.fullLine{display:flex;align-items:center;gap:12px;min-width:0;--hue:var(--deep);--wash:#e6f7f1;--stroke:#96d7c2}
+.fullLine[data-full=lru]{--hue:#5946b7;--wash:#f1efff;--stroke:#bbb2ed}
+.fullLine strong{color:var(--hue);font-size:17px;min-width:36px}
+.fullLine small{font:700 14px var(--mono);color:var(--hue)}
+.fullLine small:last-child{color:var(--orange)}
+.fullCells{display:flex;align-items:center;justify-content:center;flex:1;gap:7px;min-width:0;position:relative}
+.fullCells>.icon{color:#8595a6;width:19px}
+.rankBlock{flex:1;text-align:center;border-radius:8px;border:1px solid #cbd6e1;background:white;color:#354c61;font:700 23px/40px var(--mono);position:relative}
+.rankBlock:first-child{color:var(--hue);background:var(--wash);border-color:var(--stroke)}
+.rankBlock:last-child:not(:only-child){color:var(--orange);background:var(--orangebg);border-color:#efb887}
+.rankBlock.current{outline:2px solid currentColor;outline-offset:-2px;z-index:1}
+.rankEmpty{flex:1;border:1px dashed #c3d1d9;border-radius:8px;text-align:center;color:var(--sub);line-height:40px;font-size:14px}
+@media(max-width:980px){
+ .fullLine{gap:7px}.fullCells{gap:4px}.fullCells>.icon{width:15px}
+ .fullLine strong{font-size:15px;min-width:30px}.fullLine small{font-size:13px}
+ .fullHeader{font-size:15px;gap:8px}.fullHeader span{font-size:13px}
+ .rankBlock{font-size:20px;line-height:34px}.rankEmpty{line-height:34px}
+}
+@media(min-width:791px) and (max-height:830px){
+ .withQueue .fullWrap{padding-block:6px 10px}.fullHeader{margin-bottom:5px}
+ .rankBlock{font-size:21px;line-height:34px}.rankEmpty{line-height:34px}
+ .withQueue .scenario{padding-block:7px 10px}
+ .withQueue .simFoot{padding-block:4px}
+ .withQueue .insight{margin-bottom:10px}
+}
+@media(max-width:790px){
+ .withQueue:not(.showHistory) .tape{grid-template-columns:minmax(0,1fr);gap:7px}
+ .withQueue:not(.showHistory) .tape .segment{grid-template-columns:147px minmax(0,1fr)}
+ .withQueue .fullWrap{padding:10px 16px 13px}
+ #fullQueue{grid-template-columns:minmax(0,1fr);gap:7px}
+ .fullLine{gap:10px}.fullCells{gap:6px}
+}
+@media(max-width:620px){
+ .withQueue:not(.showHistory) .tape .segment{grid-template-columns:minmax(0,1fr)}
+ .withQueue:not(.showHistory) .segmentLabel{display:none}
+ .withQueue .fullWrap{padding-inline:12px}
+ .fullHeader{flex-wrap:wrap;gap:3px 10px;margin-bottom:8px}
+ .fullHeader span{order:3;flex-basis:100%;font-size:12px}
+ .fullLine{gap:6px}.fullCells{gap:2px}.fullCells>.icon{width:12px}
+ .fullLine small{font-size:12px}.rankBlock{font-size:18px;line-height:30px;border-radius:6px}.rankEmpty{line-height:30px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap top">
+  <div class="brand"><svg class="brandmark" viewBox="0 0 40 40" aria-hidden="true"><path fill="#07594e" d="m2 23 18 9 18-9v6.6L20 39 2 29.6Z"/><path fill="#0b977d" d="m2 13 18 9 18-9v6.6L20 29 2 19.6Z"/><path fill="#21b797" d="m2 10 18-9 18 9-18 9Z"/><path d="m12 10 8-4 8 4-8 4Z" fill="white"/></svg>两级缓存实验室</div>
+  <nav aria-label="演示章节">
+   <button data-mode="l1">L1 插入</button><button data-mode="l2">L2 淘汰</button><button data-mode="both">两级联动</button><button data-mode="addr">块与地址</button><button data-mode="data">实测对比</button>
+  </nav>
+  <div class="tools"><button id="guide" class="plain" aria-label="原理速查"><i data-icon="book"></i><span>原理速查</span></button><button class="iconBtn" id="fullscreen" title="全屏演示" aria-label="全屏演示"><i data-icon="expand"></i></button></div>
+ </div>
+</header>
+<main class="wrap">
+ <div class="hero"><div><h1 id="title"></h1><p class="lead" id="lead"></p></div><div class="arch" id="arch" aria-label="缓存层次"></div></div>
+ <section id="sim" aria-label="缓存策略逐步演示">
+  <div class="frame">
+   <div class="scenario">
+    <div class="seqTitle"><strong>访问序列</strong><small id="position"></small><span id="phase"></span><span class="readKey">左侧 MRU · 保留<i data-icon="right"></i><b>右侧 LRU · 先淘汰</b></span></div>
+    <div class="tape" id="tape" role="group" aria-label="跳到指定访问"></div>
+    <div class="controls">
+     <button class="iconBtn" id="reset" aria-label="重置" title="重置到空缓存"><i data-icon="reset"></i></button>
+     <button class="btn" id="prev" aria-label="上一步" title="上一步（←）"><i data-icon="left"></i><span class="prevLabel">上一步</span></button>
+     <button class="btn" id="play" aria-label="播放"></button>
+     <button class="btn primary" id="next" title="下一步（→）">下一步<i data-icon="right"></i></button>
+    </div>
+   </div>
+   <section class="fullWrap" aria-label="全队列示意">
+    <div class="fullHeader"><strong>全队列示意</strong><span>保留所有已访问块，不淘汰。命中中间的块时，它会直接移到最左端。</span><button id="historyToggle" aria-expanded="false" aria-controls="tape"><b>展开两路记录</b><i data-icon="right"></i></button></div>
+    <div id="fullQueue"></div>
+   </section>
+   <div class="split"><article class="panel" id="ours"></article><div class="versus" aria-hidden="true">VS</div><article class="panel right" id="base"></article></div>
+   <div class="insight"><div class="bulb"><i data-icon="bulb"></i></div><div aria-live="polite" aria-atomic="true"><h3 id="lesson"></h3><p id="reason"></p></div><button class="btn" id="fork"></button></div>
+  </div>
+  <div class="simFoot"><div class="facts"><span id="config"></span><span>·</span><button class="plain" id="mapping"><i data-icon="grid"></i>地址映射</button></div>
+   <div class="shortcut"><kbd>←</kbd><kbd>→</kbd> 单步　<kbd>空格</kbd> 播放 / 暂停</div>
+  </div>
+ </section>
+ <section id="address" class="memory frame" hidden>
+  <div class="shelfHead"><h2>一个 L2 块里有 64 个 L1 块</h2><small>每格 64 B，编号对 16 取余得到 L1 组号。</small></div>
+  <div class="memgrid" id="pageCells" aria-label="L2 块 P 内的 64 个小块"></div>
+  <p>A、B、C、D 相隔 16 个小块，都映射到 L1 第 0 组，只能争用同两个位置。</p>
+  <div class="setHead"><h2 id="lineTitle"></h2><div class="row"><button class="btn" data-byte="8">地址 1032</button><button class="btn" data-byte="16">地址 1040</button></div></div>
+  <div class="memgrid bytes" id="byteCells" aria-label="块内 8 字节分段"></div>
+  <div class="insight"><div class="bulb"><i data-icon="grid"></i></div><div aria-live="polite"><h3 id="addrCalc"></h3><p id="addrGroup"></p></div><button class="btn" data-mode="l1">看 L1 插入<i data-icon="right"></i></button></div>
+ </section>
+ <section id="results" hidden>
+  <div class="frame" id="evidence">
+   <div class="resultGrid">
+    <div class="outcome"><h2 id="scoreTitle"></h2><strong id="result" class="score" aria-live="polite"></strong><p id="tally"></p></div>
+    <div class="rankBox"><div class="ranks" id="ranks"></div></div>
+   </div>
+   <div class="insight"><div class="bulb"><i data-icon="bulb"></i></div><div><h3 id="headline"></h3><p id="interval"></p></div><button id="threshold" class="btn">为什么选 148<i data-icon="right"></i></button></div>
+  </div>
+  <article class="shelf frame">
+   <div class="shelfHead"><h2>每次访存的时间花在哪里？</h2><select id="program" aria-label="查看单个测试实例"></select></div>
+   <p id="metrics"></p><div id="bars"></div>
+   <div class="model"><span><i style="background:#92a6bb"></i>查询 L1</span><span><i style="background:#419b8a"></i>查询 L2</span><span><i style="background:#354966"></i>访问主存</span><button class="plain" id="formula">查看计算过程<i data-icon="right"></i></button></div>
+  </article>
+  <p id="source">数据来自 experiments/validation 下的 summary.csv、programs.csv、sensitivity.csv 和 uncertainty.csv。固定硬件与访存轨迹，随机策略先对 3 个种子取均值，再对各实例等权平均。AMAT 为课程模型估计值，单位为 ns。</p>
+ </section>
 </main>
+<dialog id="more" aria-labelledby="dialogTitle"><div class="dialogTop"><h2 id="dialogTitle"></h2><button class="iconBtn" id="close" aria-label="关闭"><i data-icon="close"></i></button></div><div id="body" class="dialogBody"></div></dialog>
 <script>
-const D={"sets":{"training":{"design":"0.2802340051555767","lru":"0.2856007443829703","count":"8","wins":"4","losses":"3","ties":"1"},"V2":{"design":"0.3501743588946862","lru":"0.3577823866011894","count":"30","wins":"17","losses":"10","ties":"3"},"V7":{"design":"0.40815113366311156","lru":"0.41067780896300904","count":"30","wins":"16","losses":"11","ties":"3"},"new60":{"design":"0.3791627462788989","lru":"0.3842300977820992","count":"60","wins":"33","losses":"21","ties":"6"},"original4":{"design":"0.2835549770924221","lru":"0.28938730649382904","count":"8","wins":"4","losses":"3","ties":"1"},"other26":{"design":"0.3938716338460492","lru":"0.39882129644183306","count":"52","wins":"29","losses":"18","ties":"5"},"kernel:2mm":{"design":"0.37867939030120734","lru":"0.3828355705648359","count":"2","wins":"1","losses":"1","ties":"0"},"kernel:3mm":{"design":"0.3676758022036243","lru":"0.38175514949214506","count":"2","wins":"2","losses":"0","ties":"0"},"kernel:adi":{"design":"0.45325903800399797","lru":"0.48311994154324134","count":"2","wins":"2","losses":"0","ties":"0"},"kernel:atax":{"design":"0.28571717567030563","lru":"0.28510587084958033","count":"2","wins":"0","losses":"2","ties":"0"},"kernel:bicg":{"design":"0.32071198794807465","lru":"0.32235740101235777","count":"2","wins":"2","losses":"0","ties":"0"},"kernel:cholesky":{"design":"0.24466950886163447","lru":"0.24442640545402133","count":"2","wins":"0","losses":"2","ties":"0"},"kernel:correlation":{"design":"0.5523788347537","lru":"0.5701885854025566","count":"2","wins":"1","losses":"1","ties":"0"},"kernel:covariance":{"design":"0.5494471255865139","lru":"0.568104783357722","count":"2","wins":"1","losses":"1","ties":"0"},"kernel:deriche":{"design":"0.9585782054248112","lru":"0.8891915136681905","count":"2","wins":"1","losses":"1","ties":"0"},"kernel:doitgen":{"design":"0.2788259645617339","lru":"0.2858791375332348","count":"2","wins":"2","losses":"0","ties":"0"},"kernel:durbin":{"design":"0.2515759595475201","lru":"0.2512755911094636","count":"2","wins":"0","losses":"2","ties":"0"},"kernel:fdtd-2d":{"design":"0.3497588322783597","lru":"0.3642481398938838","count":"2","wins":"2","losses":"0","ties":"0"},"kernel:floyd-warshall":{"design":"0.2197636334273983","lru":"0.21974818758616887","count":"2","wins":"0","losses":"2","ties":"0"},"kernel:gemm":{"design":"0.23623236273135753","lru":"0.23662325708334292","count":"2","wins":"2","losses":"0","ties":"0"},"kernel:gemver":{"design":"0.3788317698431851","lru":"0.3758891283153461","count":"2","wins":"1","losses":"1","ties":"0"},"kernel:gesummv":{"design":"0.4043774521275286","lru":"0.35709947027052713","count":"2","wins":"0","losses":"2","ties":"0"},"kernel:gramschmidt":{"design":"0.5238016741173055","lru":"0.5606138630733477","count":"2","wins":"2","losses":"0","ties":"0"},"kernel:heat-3d":{"design":"0.3660716391227178","lru":"0.39686718752172667","count":"2","wins":"1","losses":"1","ties":"0"},"kernel:jacobi-1d":{"design":"0.23373655594111667","lru":"0.23373655594111667","count":"2","wins":"0","losses":"0","ties":"2"},"kernel:jacobi-2d":{"design":"0.24098197118876402","lru":"0.23933131175031838","count":"2","wins":"0","losses":"1","ties":"1"},"kernel:lu":{"design":"0.36353278216218265","lru":"0.3649602525514436","count":"2","wins":"1","losses":"1","ties":"0"},"kernel:ludcmp":{"design":"0.43463009752148163","lru":"0.43853258564093234","count":"2","wins":"1","losses":"1","ties":"0"},"kernel:mvt":{"design":"0.379743161685834","lru":"0.3892867932587497","count":"2","wins":"2","losses":"0","ties":"0"},"kernel:nussinov":{"design":"0.37128839877926134","lru":"0.3964887862920744","count":"2","wins":"2","losses":"0","ties":"0"},"kernel:seidel-2d":{"design":"0.218941409526398","lru":"0.21894140952639798","count":"2","wins":"0","losses":"0","ties":"2"},"kernel:symm":{"design":"0.39024411437972406","lru":"0.39395876748312514","count":"2","wins":"1","losses":"1","ties":"0"},"kernel:syr2k":{"design":"0.4285700943346055","lru":"0.43388921115425594","count":"2","wins":"2","losses":"0","ties":"0"},"kernel:syrk":{"design":"0.3130906799003201","lru":"0.3229614468051646","count":"2","wins":"2","losses":"0","ties":"0"},"kernel:trisolv":{"design":"0.4047798932751917","lru":"0.40463220300544217","count":"2","wins":"0","losses":"1","ties":"1"},"kernel:trmm":{"design":"0.47498687316111005","lru":"0.5148544263222625","count":"2","wins":"2","losses":"0","ties":"0"}},"ci":{"new60-lru":{"group":"new60","ref":"lru","gain_pct":"1.318832525731517","lo":"-0.7199996779540158","hi":"3.124244176016256","omit_min":"1.0184571186926061","omit_max":"2.081342763638372","positive":"30","kernels":"30"},"other26-lru":{"group":"other26","ref":"lru","gain_pct":"1.2410727912334107","lo":"-0.9946563906473987","hi":"3.210693662305574","omit_min":"0.9013514720021987","omit_max":"2.089393780373705","positive":"26","kernels":"26"}}},$=id=>document.getElementById(id),out=(id,s)=>$(id).innerHTML=s;
-let screenId=0,k=0,flip=false;
-function view(i){
- screenId=i;['address','walk','test'].forEach((id,j)=>$(id).hidden!==undefined&&($(id).hidden=j!==[0,1,1,2][i]));
- Array.from($('tabs').children).forEach((b,j)=>{b.classList.toggle('active',i===j);b.setAttribute('aria-pressed',i===j)});
- if(i===1||i===2){flip=false;step(i===1?3:4)}
- if(i===3)plot()
+'use strict';
+const $ = id => document.getElementById(id);
+const symbols = {
+  right:'M5 12h14m-6-6 6 6-6 6', left:'M19 12H5m6-6-6 6 6 6',
+  reset:'M3 4v6h6M3 10a9 9 0 1 1 1.8 8',
+  close:'M6 6l12 12M6 18 18 6',play:'M7 4l12 8-12 8Z',pause:'M8 5v14m8-14v14',
+  expand:'M8 4H4v4M16 4h4v4M4 16v4h4m8 0h4v-4',shrink:'M4 8h4V4m8 0v4h4M4 16h4v4m8 0v-4h4',
+  book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  shield:'M12 2 4 5v6q0 7 8 11 8-4 8-11V5ZM8.5 11.5 11 14l4.5-5',
+  eject:'M14 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h9m-3-8h10m-4-4 4 4-4 4',
+  switch:'M3 8h17l-4-4m5 12H4l4 4',
+  bulb:'M9 17v-1q0-1-2-3a7 7 0 1 1 10 0q-2 2-2 3v1ZM10 21h4m-2-5v-5m-2-2 2 2 2-2'
+};
+function icon(name){return '<svg aria-hidden="true" viewBox="0 0 24 24" class="icon"><path d="'+symbols[name]+'"/></svg>'}
+document.querySelectorAll('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon));
+// The same byte addresses feed both hierarchies. Every request reads 8 B within one line.
+// Three consecutive phases per sequence. All addresses replay from the same cold start.
+const l1Keys='ABACDABC BDCABDBC ABABACDA'.replaceAll(' ','');
+const l2Keys='PQPPRQRQ PPQRPPQQ RPQQPPRQ'.replaceAll(' ','');
+function smallReads(keys){
+ const addresses={A:8,B:1040,C:2056,D:3080};
+ return Array.from(keys,k=>addresses[k]);
 }
-let selectedBlock=16,byteOffset=16;
-function focusBlock(block,offset){
- selectedBlock=block;byteOffset=offset;
- const start=block*64,address=start+offset,group=block%16,alias={0:'A',16:'B',32:'C'},name=alias[block]||'';
- out('addrTitle','读地址 <span class="spectral">'+address+'</span> 时，数据在哪里？');
- function b(label,index,click,selected,cls){return '<button type="button" class="'+cls+(selected?' mark':'')+'" aria-pressed="'+selected+'" onclick="'+click+'">'+label+'</button>'}
- out('pageCells',Array.from({length:64},(_,i)=>b((alias[i]?alias[i]+'·':'')+i,i,'focusBlock('+i+',byteOffset)',i===block,'label'+i)).join(''));
- out('lineTitle','L1　'+(name?name+'，':'')+'第 '+block+' 号小块　地址 '+start+'–'+(start+63));
- out('byteCells',Array.from({length:8},(_,i)=>b((8*i)+'–'+(8*i+7),i,'focusBlock(selectedBlock,'+(8*i)+')',offset===i*8,'')).join(''));
- out('addrCalc',address+' = <span class="mint">'+block+'</span> × 64 + <span class="mint">'+offset+'</span>　<span class="arrow">→　</span>读 '+address+'–'+(address+7));
- out('addrGroup','块号 '+block+' 除以 16 余 '+group+'，只查 L1 第 '+group+' 组的两路。块内偏移为 '+offset+' B。');
+const baseAddress={P:0,Q:65536,R:131072};
+function largeReads(keys){
+ // Request a different 64 B line every time, so both L1 caches miss on every request.
+ const next={P:0,Q:0,R:0};
+ return Array.from(keys,k=>baseAddress[k]+8+64*next[k]++);
 }
-function useB(){view(1)}
-function swap(){flip=!flip;step(6)}
-function step(j){
- const l=screenId===1,seq=l?(flip?'ABACDC':'ABACDA'):(flip?'PQPPRP':'PQPPRQ');
- k=Math.max(0,Math.min(seq.length,j));
- let tag=[null,null],n=[0,0],v=0,last=0,rng=2202,event='两路都是空位',why='点下一步，先把第一个块装入路 0。',zz=[];
- for(let i=0;i<k;i++){
-  const x=seq[i];let w=tag.indexOf(x),hit=w>=0;
-  if(hit){
-   if(l)v=1-w;else ++n[w];
-   event=x+' 命中';why=l?x+' 刚被访问，受到保护。下次组满时先换 '+tag[v]+'。':x+' 的驻留计数加到 '+n[w]+'。该次 L2 请求无需访问主存。';
-  }else{
-   w=tag.indexOf(null);let empty=w>=0,first=!tag[0];
-   if(!empty)w=l?v:n[0]===n[1]?1-last:+(n[1]>n[0]);
-   let old=tag[w];
-   event=x+' 缺失，'+(old?'换出 '+old:'填入路 '+w);
-   if(l){
-    rng^=rng<<13;rng^=rng>>>17;rng^=rng<<5;
-    let r=rng&1023,top=r<148;
-    v=first||top?1-w:w;
-    why=first?'随机数 '+r+'。第一块先占空位，另一位置仍为空。':'随机数 '+r+(top?' 小于 148，保护新块 '+x+'，下次先换 '+tag[v]:' 不小于 148，新块 '+x+' 排在淘汰队首')+'。';
-   }else why=empty?'先使用空位，装入时计数记为 1。':(n[0]===n[1]?'计数相同，换出更久没用的 '+old+'。':old+' 的计数 '+n[w]+' 高于 '+tag[1-w]+' 的 '+n[1-w]+'。按 MFU 换出 '+old+'。')+' 新装入的 '+x+' 从 1 开始。';
-   tag[w]=x;n[w]=1
-  }
-  last=w;zz.push(hit?'命中':'缺失')
+const traces={
+ l1:smallReads(l1Keys), l1alt:smallReads(l1Keys.slice(0,-1)+'C'),
+ l2:largeReads(l2Keys), l2alt:largeReads(l2Keys.slice(0,-1)+'P'),
+ both:'Q0 P0 P0 P1 P2 P0 R0 Q1 R0 R1 R2 R3 R0 P0 R0 Q0 Q0 P1 P2 P3 P2 R1 P1 Q1'.split(' ').map(([page,k])=>baseAddress[page]+8+1024*Number(k))
+};
+const phases={
+ l1:['保护热点 A','热点转向 B','A、B 交替复用'],
+ l2:['扫描与复用','高频块再次被访问','同频与淘汰'],
+ both:['L1 与 L2 的分工','连续扫描大块 R','回读大块 P']
+};
+const pages={
+ l1:['<em>BIP</em> 如何保住热点块？','命中移到左端（MRU）。组满后缺失，先换掉右端（LRU）。新块有 <b>14.45%</b><span class="fraction">（148/1024）</span> 的概率插到左端。'],
+ l2:['<em>MFU</em> 为什么换掉访问最多的块？','装入记 1 次，命中加 1。组满时优先换掉计数最高的块，计数相同就按 LRU 选择。'],
+ both:['<em>BIP + MFU</em> 如何一起工作？','只有 L1 缺失才会查 L2。字母表示 L2 大块，下标表示其中的第几个 64 B 小块，从 0 开始。'],
+ addr:['同一个地址，如何找到两级缓存？','点击下方小块和块内偏移，查看一次 8 字节读取如何定位到 L1。'],
+ data:['<em>BIP + MFU</em> 主测快多少？','同一套硬件，同一批访存。用平均访存时间（AMAT）比较策略，数值越低越好。']
+};
+const defaults={l1:4,l2:4,both:1};
+let mode='l1',step=0,alt=false,timer=null,frames=[],seq=[],selected=16,offset=16,group='training';
+function hardware(id,focus){
+ const colors=focus?['#c5efe2','#6ad0b3','#15977d','#086854']:['#f2f6fa','#dce6ef','#bbcddd','#7f97ae'];
+ const [top,left,right,edge]=colors;
+ const diamond=(x,y,w,h,d,a,b,c)=>`<g transform="translate(${x} ${y})" stroke="${edge}" stroke-width="1.05" stroke-linejoin="round"><path d="M-${w} 0L0 ${h}V${h+d}L-${w} ${d}Z" fill="${b}"/><path d="M${w} 0L0 ${h}V${h+d}L${w} ${d}Z" fill="${c}"/><path d="M0 -${h}L${w} 0 0 ${h} -${w} 0Z" fill="${a}"/></g>`;
+ let art='';
+ if(id===0){
+   for(let i=-3;i<=3;i++){
+    let x=4*i;
+    art+=`<path d="M${32+x-12} ${25+x/2+10}l-5 2.5m${24} -12 5-2.5M${32+x+12} ${25-x/2+10}l5 2.5m-24 -12 -5-2.5" fill="none" stroke="${edge}" stroke-width="2.3"/>`;
+   }
+   art+=diamond(32,21,25,12.5,5,top,left,right)+diamond(32,17,15,7.5,4,left,right,edge);
+ }else{
+   const depth=id===1?1:id===2?2:3, w=18+id*3;
+   for(let i=0;i<depth;i++) art+=diamond(32,30-6*i,w,w/2,4.5,top,left,right);
+   art+=`<g stroke="${edge}" opacity=".7" fill="none" stroke-width=".85" transform="translate(32 ${30-6*(depth-1)}) scale(${w/24})"><path d="M-18 -3 6 9M-6 -9 18 3M-12 -6 12 6M-18 3 6 -9M-6 9 18 -3M-12 6 12 -6"/></g>`;
  }
- out('rule',l?'L1　BIP 双峰插入策略':'L2　MFU 换出最高频块');
- out('desc',l?'命中就保护。装入时以 148 / 1024 的概率保护新块，其他时候优先换出新块。':'只统计到达 L2 的请求。装入记 1 次，命中加 1，同频时换掉更久没用的块。');
- out('tape',Array.from(seq,(a,i)=>'<button onclick="step('+(i+1)+')" class="'+(i===k-1?'current':i<k?'used':'')+'">'+a+'<small>'+((i<k?'第 '+(i+1)+' 步':null)||'第 '+(i+1)+' 步')+'</small></button>').join(''));
- for(let w=0;w<2;w++){out('w'+w,tag[w]||'—');$('w'+w).style.color=({A:'#c6abff',B:'#79f7dc',C:'#ffb285',D:'#ffb285',P:'#c6abff',Q:'#79f7dc',R:'#ffb285'})[tag[w]]||'#e0e0e7';out('f'+w,!tag[w]?'空位':l?(v===w?'下次先换':'受保护'):'已访问 '+n[w]+' 次')}
- let alt=[null,null],recent=-1,lr='两路都是空位',miss=0;
- for(let i=0;i<k;i++){
-  let x=seq[i],w=alt.indexOf(x);
-  if(w>=0)lr=x+' 命中';
-  else{
-   w=alt.indexOf(null);if(w<0)w=1-recent;
-   let z=alt[w];alt[w]=x;miss++;
-   lr=x+' 缺失，'+(z?'换出 '+z:'填入路 '+w)
-  }
-  recent=w;
- }
- for(let w=0;w<2;w++){
-  out('l'+w,alt[w]||'—');out('d'+w,!alt[w]?'空位':recent===w?'刚用过':'下次先换');
-  $('l'+w).style.color=({A:'#c6abff',B:'#79f7dc',C:'#ffb285',D:'#ffb285',P:'#c6abff',Q:'#79f7dc',R:'#ffb285'})[alt[w]]||'#e0e0e7';
- }
- let misses=zz.filter(x=>x==='缺失').length;
- out('count1',misses+' 次缺失');out('count2',miss+' 次缺失');
- out('which',l?'BIP':'MFU');out('our',event);out('their',lr);
- let diff=miss-misses;
- out('event',k===0?'从空缓存开始':diff===0?'截至第 '+k+' 步，两边缺失次数相同':(diff>0?l?'BIP':'MFU':'LRU')+' 少了 '+Math.abs(diff)+' 次'+(l?' L2 查询':'主存访问'));
- if(k===4&&l)why='两边都刚装入 C。BIP 抽到 502，让 C 先被淘汰。LRU 保护 C，下次先换 A。';
- if(k===5)why=l?'D 到来时，BIP 换掉 C，LRU 换掉 A。下一笔读谁会决定胜负。':'P 最近用过，次数也最多。MFU 换出 P，LRU 换出 Q。';
- if(k===6)why=l?(flip?'改读 C，LRU 命中。BIP 需要额外查一次 L2。':'再读 A，BIP 命中。LRU 需要额外查一次 L2。'):(flip?'改读 P，LRU 命中，MFU 需要访问主存。':'再读 Q，MFU 命中，LRU 需要访问主存。');
- out('notes',why);
- out('lesson',l?'第 0 组的 L1 块号为 0、16、32、48。BIP 种子 2202。LRU 总是换出最久没用的块。':'第 0 组的 L2 块号为 0、16、32。LRU 保护最近访问的块。一次主存访问多等 100 ns。');
- out('fork',l?(flip?'末次改读 A':'末次改读 C'):(flip?'末次改读 Q':'末次改读 P'));
- $('prev').disabled=k<=0;$('next').disabled=k===seq.length;
+ return `<svg viewBox="0 0 64 50" aria-hidden="true"><path d="M5 33 32 19.5 59 33 32 46.5Z" fill="#163751" opacity=".08"/>${art}</svg>`;
 }
-const labels={new60:'新采 60 例',other26:'另 26 个程序 · 52 例',original4:'原 4 个程序 · 8 个新规模实例',V2:'新规模 V2 · 30 例',V7:'新规模 V7 · 30 例',training:'原主测 8 例'};
-for(let key of Object.keys(D.sets)) if(key.startsWith('kernel:'))labels[key]=key.slice(7)+' · 2 个新规模';
-for(let [k,v]of Object.entries(labels))$('batch').add(new Option(v,k));
-function pick(b){$('batch').value=b;plot()}
-function plot(){
- let g=$('batch').value,q='lru',r=D.sets[g],a=+r.design,b=+r[q],p=100*(1-a/b),ci=D.ci[g+'-'+q];
- out('result',Math.abs(p)<.0000001?'持平':(p>0?'快 ':'慢 ')+Math.abs(p).toFixed(3)+'%');
- out('tally',q==='lru'?r.wins+' 胜　'+r.ties+' 平　'+r.losses+' 负':'逐例等权，合计 '+r.count+' 例');
- out('chart',[['BIP + MFU',a],[q==='lru'?'两级 LRU':'所选对照',b]].map(([name,v])=>'<div class="axis">'+name+'<div><span style="width:'+100*v/Math.max(a,b)+'%"></span></div><output>'+v.toFixed(6)+' ns</output></div>').join(''));
- out('interval',ci?'降幅的 95% 区间为 '+(+ci.lo).toFixed(2)+'% 至 '+(+ci.hi).toFixed(2)+'%。'+(+ci.lo<=0&&+ci.hi>=0?'区间跨过零，暂时不能确认稳定领先。':'区间只反映这批程序的差异。'):'该分组只展示实测结果。两个新规模都来自同一套 PolyBench 程序。')
+function architecture(){
+ $('arch').classList.toggle('batchTools',mode==='data');
+ $('arch').innerHTML=['CPU','L1 · BIP','L2 · MFU','主存'].map((label,i)=>{
+   const target=['','l1','l2',''][i],active=!!target&&(target===mode||['both','data'].includes(mode));
+   const art=hardware(i,active)+'<span>'+label+'</span>';
+   return target?`<button data-mode="${target}" class="${active?'active':''}" aria-label="演示 ${label}">${art}</button>`:'<div class="unit">'+art+'</div>';
+ }).join('<i class="wire"></i>');
 }
-focusBlock(16,16);$('batch').value='training';view(0)
-</script></body></html>
+// Match src/classic.cpp and src/compare.cpp. Each set has its own xorshift32 state.
+function newSet(){return {tags:[null,null],count:[0,0],next:0,last:0,rng:2202}}
+function nextVictim(set,policy){
+ const empty=set.tags.indexOf(null);
+ if(empty>=0)return empty;
+ if(policy==='MFU')return set.count[0]===set.count[1]?1-set.last:Number(set.count[1]>set.count[0]);
+ return set.next;
+}
+function drawBip(set){
+ let x=set.rng;
+ x^=x<<13; x^=x>>>17; x^=x<<5;
+ set.rng=x>>>0;
+ return x&1023;
+}
+function access(set,key,policy){
+ const before=set.tags.slice(),prior=set.count.slice(),found=before.indexOf(key);
+ const hit=found>=0,w=hit?found:nextVictim(set,policy),old=hit?null:before[w];
+ let draw=null;
+ if(hit)set.count[w]++;
+ else{
+   set.tags[w]=key;
+   set.count[w]=1;
+   if(policy==='BIP')draw=drawBip(set);
+ }
+ set.last=w;
+ set.next=(policy==='BIP'&&!hit&&before[0]!==null&&draw>=148)?w:1-w;
+ return {hit,old,draw,w,key,before,prior};
+}
+function snapshot(set,policy,event=null){
+ return {tags:set.tags.slice(),count:set.count.slice(),last:set.last,next:nextVictim(set,policy),event};
+}
+function replay(addrs,design){
+ const L1=Array.from({length:16},newSet),L2=Array.from({length:16},newSet);
+ const top=design?'BIP':'LRU',bottom=design?'MFU':'LRU';
+ let m1=0,m2=0;
+ return [null,...addrs].map(addr=>{
+   const line=Math.floor(addr/64),page=Math.floor(addr/4096),s1=line%16,s2=page%16;
+   const a=addr===null?null:access(L1[s1],line,top);
+   const b=a&&!a.hit?access(L2[s2],page,bottom):null;
+   if(b)m1++;
+   if(b&&!b.hit)m2++;
+   return {addr,s1,s2,m1,m2,l1:snapshot(L1[s1],top,a),l2:snapshot(L2[s2],bottom,b)};
+ });
+}
+const big=p=>['P','Q','R'][p/16];
+const small=b=>['A','B','C','D'][b/16];
+function label(key,level){
+ if(key===null)return '–';
+ if(level==='l2')return big(key);
+ if(mode==='l1')return small(key);
+ return big(Math.floor(key/64))+'<sub>'+key%64+'</sub>';
+}
+function item(addr){
+ return mode==='l2'?big(Math.floor(addr/4096)):label(Math.floor(addr/64),'l1');
+}
+// Illustrate how hits move middle blocks, independent of the measured two-way caches.
+let fullFrames=[];
+function replayFull(bip){
+ const queue=[],rng={rng:2202};
+ return [[],...seq.map(addr=>{
+   const key=item(addr),pos=queue.indexOf(key);
+   if(pos>=0)queue.splice(pos,1);
+   if(pos===-1&&bip&&drawBip(rng)>=148)queue.push(key);
+   else queue.unshift(key);
+   return queue.slice();
+ })];
+}
+function renderFull(animate){
+ const active=step?item(seq[step-1]):null;
+ $('fullQueue').innerHTML=fullFrames.map((list,i)=>{
+   const order=list[step],name=i?'LRU':'BIP';
+   const cells=order.map(k=>`<span class="rankBlock${k===active?' current':''}" data-block="${k}">${k}</span>`).join(icon('right'));
+   return `<div class="fullLine" data-full="${name.toLowerCase()}" role="group" aria-label="${name} 全队列">
+     <strong>${name}</strong><small>MRU</small><div class="fullCells">${cells||'<span class="rankEmpty">空队列</span>'}</div><small>LRU</small></div>`;
+ }).join('');
+ if(animate&&step>0)$('fullQueue').querySelectorAll('.fullLine').forEach((row,i)=>animateOrder(row,fullFrames[i][step-1],active));
+}
+// Each column shares the step number of the access button directly above it.
+function queueHistory(start,policy){
+ const states=frames[policy==='bip'?0:1],name=policy.toUpperCase();
+ const cells=states.slice(start+1,start+9).map(({l1},j)=>{
+   const at=start+j+1,order=priorityOrder(l1);
+   const label=`第 ${at} 步 · ${name} · MRU ${order[0]}，LRU ${order[1]||'空位'}`;
+   const blocks=order.map(k=>k?`<span data-block="${k}">${k}</span>`:'<span class="vacant">–</span>').join('<i aria-hidden="true"></i>');
+   return `<button class="queueStep" data-policy="${policy}" data-at="${at}" tabindex="-1" title="${label}" aria-label="${label}">${blocks}</button>`;
+ }).join('');
+ return `<div class="historyKey ${policy}"><strong>${name}</strong></div><div class="steps historyRow ${policy}">${cells}</div>`;
+}
+function initSequence(){
+ seq=traces[mode+(alt?'alt':'')];
+ frames=[replay(seq,true),replay(seq,false)];
+ fullFrames=mode==='l1'?[replayFull(true),replayFull(false)]:[];
+ $('tape').innerHTML=phases[mode].map((name,phase)=>{
+   const start=phase*8;
+   const tiles=seq.slice(start,start+8).map((addr,j)=>{
+     const i=start+j;
+     const key=item(addr),txt=key.replace(/<[^>]*>/g,'');
+     return `<button class="token" data-step="${i+1}" title="第 ${i+1} 步 · 读地址 ${addr}" aria-label="第 ${i+1} 步，访问 ${txt}，地址 ${addr}">${key}</button>`;
+   }).join('');
+   const parts=`<div class="segmentLabel"><span>${String(start+1).padStart(2,'0')}–${String(start+8).padStart(2,'0')}</span> ${name}</div>`;
+   const labels=mode==='l1'?'<div class="historyTitle">两路</div>':'';
+   const row=mode==='l1'?'<div class="accessKey">访问块</div>':'';
+   const history=mode==='l1'?queueHistory(start,'bip')+queueHistory(start,'lru'):'';
+   return `<div class="segment" role="group" aria-label="第 ${start+1} 至 ${start+8} 步，${name}">${labels}${parts}${row}<div class="steps">${tiles}</div>${history}</div>`;
+ }).join('');
+}
+function tile(set,w,level,design,compact,animate){
+ const key=set.tags[w],empty=key===null,e=set.event,blank=set.tags.includes(null);
+ const out=!blank&&set.next===w,focus=animate&&e&&w===e.w;
+ const cls=(empty?' empty':out?' out':'');
+ const txt=empty?'空位':out?'下次缺失先换':design?(level==='l1'?'优先保留':'暂时保留'):'最近使用';
+ const motion=focus?(e.hit?'held':'enter'):'';
+ const name=label(key,level),count=level==='l2'&&design&&!empty;
+ if(compact)return `<div class="miniBlock${cls}"><b class="${motion}">${name}</b><small>${count?set.count[w]+' 次 · ':''}${out?'优先淘汰':txt}</small></div>`;
+ const badge=empty?'':count?`<span class="stamp">${set.count[w]} 次</span>`:`<span class="pin">${icon(out?'eject':'shield')}</span>`;
+ const ghost=focus&&e.old!==null?`<span class="ghost" aria-hidden="true">${label(e.old,level)}</span>`:'';
+ return `<div class="plate${cls}"><div class="way">路 ${w}</div>${badge}${ghost}<strong class="blockKey ${motion}">${name}</strong><div class="footnote">${txt}</div></div>`;
+}
+// Only the display order changes. Preserve the simulated physical way of each block.
+function priorityWays(set){
+ return set.tags.includes(null)?[0,1]:[1-set.next,set.next];
+}
+function priorityOrder(set){
+ return priorityWays(set).map(w=>set.tags[w]===null?null:small(set.tags[w]));
+}
+function queueCards(set,policy,animate){
+ const e=set.event,order=priorityOrder(set);
+ const cards=priorityWays(set).map((w,i)=>{
+   const key=order[i],rank=i?'LRU · 队尾':'MRU · 队首';
+   const attr=key?` data-block="${key}"`:'';
+   const cls=!key?' empty':i?' out':'';
+   const note=!key?'空位':i?'下次缺失先换':'优先保留';
+   // An evicted block always leaves from the old tail, even on a high insertion.
+   const ghost=animate&&i&&e&&e.old!==null?`<span class="ghost" aria-hidden="true">${small(e.old)}</span>`:'';
+   const motion=animate&&e&&w===e.w?(e.hit?'held':'enter'):'';
+   return `<div class="plate${cls}"${attr}><span class="queueRank">${rank}</span>${ghost}
+     <div class="queueItem"><span class="way">路 ${w}</span><strong class="blockKey ${motion}">${key||'–'}</strong></div>
+     <div class="footnote">${key?icon(i?'eject':'shield'):''}${note}</div></div>`;
+ });
+ return `<div class="rack priorityQueue" role="group" aria-label="${policy} 当前队列，从左到右，${order.map(k=>k||'空位').join('、')}">${cards.join(icon('right'))}</div>`;
+}
+function animateOrder(rail,previous,key){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const cells=rail.querySelectorAll('.rankBlock');
+ cells.forEach(el=>{
+   const id=el.dataset.block,from=previous.indexOf(id);
+   if(!id||!el.animate)return;
+   const distance=from<0?0:cells[from].offsetLeft-el.offsetLeft;
+   if(!distance&&id!==key)return;
+   const height=id===key?-13:13;
+   el.animate(from<0?[{opacity:0,transform:'translateY(14px)'},{opacity:1,transform:'none'}]:
+     [{transform:`translateX(${distance}px)`},{transform:`translate(${distance/2}px,${height}px)`},{transform:'none'}],
+     {duration:440,easing:'cubic-bezier(.22,.65,.3,1)'});
+ });
+}
+function detail(set,design){
+ const e=set.event;
+ if(!e)return '两路均为空，先读入 '+item(seq[0])+'。';
+ const x=label(e.key,mode),old=label(e.old,mode);
+ if(mode==='l1'){
+   if(e.hit){
+     const prev=priorityOrder(frames[design?0:1][step-1].l1);
+     return prev[0]===x?x+' 已在左端，顺序不变。':x+' 从右端移到左端，'+prev[0]+' 退到右端。';
+   }
+   if(e.before[0]===null)return '装入 '+x+'，另一路仍为空。';
+   const start=e.old===null?'填入空位':'先淘汰 '+old;
+   if(!design)return start+'，新块 '+x+' 直接排在左端。';
+   return start+'。抽到 '+e.draw+(e.draw<148?' < 148，':' ≥ 148，')+x+(e.draw<148?' 插到左端。':' 插到右端。');
+ }
+ if(e.hit){
+   if(!design)return x+' 仍在缓存中，标为最近使用。';
+   return x+' 的计数从 '+e.prior[e.w]+' 增至 '+set.count[e.w]+'。';
+ }
+ const insert=e.old===null?'把 '+x+' 放入路 '+e.w:'用 '+x+' 替换 '+old;
+ if(!design)return insert+'，'+x+' 成为最近使用的块。';
+ if(e.old===null)return insert+'，计数从 1 开始。';
+ const c=e.prior[e.w],d=e.prior[1-e.w],y=label(e.before[1-e.w],mode);
+ return (c===d?'计数相同，按 LRU 选择。':old+' 有 '+c+' 次，'+y+' 有 '+d+' 次。')+insert+'。';
+}
+function tag(text,type=''){return `<span class="tag ${type}">${text}</span>`}
+function panel(design,animate){
+ const state=frames[design?0:1][step],miss=mode==='l1'?state.m1:state.m2,combo=mode==='both';
+ const counts=combo?`L1 缺失 <b>${state.m1}</b><i></i>L2 缺失 <b>${state.m2}</b>`:`命中 <b>${step-miss}</b><i></i>缺失 <b>${miss}</b>`;
+ const policy=design?(combo?'BIP + MFU':mode==='l1'?'BIP':'MFU'):(combo?'双 LRU':'LRU');
+ const title=combo?'':mode==='l1'?'实际两路缓存':design?'最高频优先淘汰':'最近最少使用';
+ const head=`<div class="panelHead"><div class="caseName"><h2>${policy}</h2><span>${title}</span></div><div class="counts">${counts}</div></div>`;
+ const blocks=lv=>[0,1].map(w=>tile(state[lv],w,lv,design,combo,animate)).join('');
+ if(!combo){
+   const set=state[mode],e=set.event;
+   const status=!e?tag('初始','neutral'):e.hit?tag('命中'):tag('缺失','miss');
+   const rack=mode==='l1'?queueCards(set,policy,animate):`<div class="rack">${blocks(mode)}</div>`;
+   return head+rack+`<div class="signal">${status}<span>${detail(set,design)}</span></div>`;
+ }
+ const b=state.l2.event;
+ const layer=lv=>{
+   const e=state[lv].event;
+   return `<div class="layer${!e&&step?' skipped':''}"><div class="chipLabel"><strong>${lv.toUpperCase()} · ${design?(lv==='l1'?'BIP':'MFU'):'LRU'}</strong><small>${!step?'第 0 组':!e?'未查询':e.hit?'命中':'缺失'}</small></div>${blocks(lv)}</div>`;
+ };
+ const end=!step?tag('等待请求','neutral'):!b?tag('L1 命中'):tag('L1 缺失','miss')+icon('right')+(b.hit?tag('L2 命中'):tag('L2 缺失','miss')+icon('right')+tag('主存','neutral'));
+ const time=step===0 ? 0 : 0.209934 + (b ? 0.613210 : 0) + (b && !b.hit ? 100 : 0);
+ return head+layer('l1')+layer('l2')+`<div class="route">${end}<span class="num">${time.toFixed(3)} ns</span></div>`;
+}
+
+const story={
+ l1:[
+  ['每组只有两个位置，第三个块来了怎么办？','A、B、C、D 都映射到 L1 第 0 组。两套策略按同样的顺序，每次读一个块。'],
+  ['先占空位，不用换出任何块。','首次装入 A 时也会抽数。这次是 627，但另一路为空，下一块直接放进空位。'],
+  ['同样装入 B，两边已经给了它不同的优先级。','BIP 抽到 585，把 B 放在低位。LRU 刚访问过 B，所以下次会先换 A。'],
+  ['A 再次命中，两套策略都决定保留 A。','BIP 命中就保护，不再抽数。LRU 也把刚访问的 A 视为最近使用的块。'],
+  ['两路缓存都存着 A 和 C，为什么下次换掉的块不同？','BIP 按 A → C 排列，LRU 按 C → A 排列。读入 D 时，BIP 换掉最右边的 C，LRU 换掉最右边的 A。'],
+  ['D 到来，BIP 保住了 A，LRU 保住了 C。','BIP 先按上一步的优先级换出 C，再为 D 抽数。LRU 中 A 比 C 更久没用，因此换出 A。'],
+  ['再次读 A，BIP 少查了一次 L2。','连续读入 C、D 没有挤走反复使用的 A。LRU 需要再查 L2，这次多花 0.613210 ns。'],
+  ["B 为什么从中间移到了最左端？","BIP 全队列命中 B，它从第 2 位移到队首。两路缓存中 B 已被换出，这次缺失抽到 83，也把 B 插到队首。"],
+  ["旧热点 A 被换出，B 留了下来。","C 到来时，BIP 按上一步的决定换出 A。新块并非永远排在淘汰位。"],
+  ["重新访问 B，验证它是否值得保留。","两边都命中 B。这一步之后，两边都准备先换 C。"],
+  ["新一轮扫描从 D 开始。","两边都用 D 替换 C。BIP 保护 B，LRU 保护 D。"],
+  ["C 很快又被读到，谁还记得 B？","两边都没有 C。BIP 换出 D，LRU 换出 B，分歧出现在这一笔。"],
+  ["连续读取 D、C、A，BIP 仍保留 B。","BIP 让三个新块轮流占用同一路。LRU 只保留了最近两次访问的 C 和 A。"],
+  ["热点从 A 转到 B，这一次 BIP 又少查了 L2。","第 7 步的高优先级插入给了 B 机会。到这里，BIP 已经比 LRU 少了 2 次缺失。"],
+  ["D 再次到来，两边都换出 A。","虽然两边都留下 B 和 D，BIP 仍保护 B，LRU 则优先保留 D。"],
+  ["命中 B，两边重新作出相同的选择。","BIP 不会在命中时抽数。D 在两边都成了下次缺失时要换出的块。"],
+  ["抽到 40，C 获得高优先级。","BIP 和 LRU 现在都保护 C。如果热点真的转到 C，这会有利。接下来看 A 和 B 交替出现时的代价。"],
+  ["A 替换 B，BIP 仍保护 C。","BIP 抽到 731，A 暂居队尾。LRU 只看最近访问顺序，下一次缺失将换掉 C。"],
+  ["B 回来，A 和 C 分别被淘汰。","BIP 继续保护 C，LRU 已经凑齐了此时交替使用的 A、B。"],
+  ["读 A，轮到 LRU 命中。","BIP 保住了没有再用的 C，反而要重取 A。这次抽到 140，A 获得高优先级。"],
+  ["再读 B，LRU 追平了累计缺失次数。","BIP 终于换出 C，装回 B。两边此时都缺失了 15 次，前面的优势消失了。"],
+  ["读 A，两边都命中。","命中后，两边都将 B 设为下一次的淘汰对象。最后三步再检验一次 A 能否留下。"],
+  ["C 到来，再次把两种插入规则区分开。","两边都换出 B。BIP 抽到 220，让 C 留在低位。LRU 则决定下次先换 A。"],
+  ["读 D，BIP 留下 A，LRU 留下 C。","23 步之后，两边都缺失了 17 次。最后一笔读 A 还是 C，将直接决定谁少查一次 L2。"],
+  ["24 步结束，BIP 比 LRU 少了 1 次缺失。","最后访问 A，BIP 命中，累计缺失为 17 次，LRU 为 18 次。若把这一笔改成 C，结果就会反过来。"]
+ ],
+ l2:[
+  ['24 个小块都来自 P、Q、R 三个大块。','这组地址在 L1 全部缺失。L2 收到的请求都映射到第 0 组，组内只有两路。'],
+  ['P 第一次进入 L2，计数从 1 开始。','MFU 只统计这次驻留期间到达 L2 的请求。块被换出后，旧计数就会清零。'],
+  ['P、Q 都只有 1 次，按 LRU 决定先换谁。','P 比 Q 更早访问。如果现在有新块进入，两套策略都会换掉 P。'],
+  ['P 刚被访问，也成了计数最高的块。','地址 72 和地址 8 对应不同的 L1 小块，但都属于 P。MFU 先换 P，LRU 先换 Q。'],
+  ['P 被访问了 3 次，Q 只有 1 次。','连续扫描可能很快读完 P。MFU 会先换高频的 P，LRU 会先换更久没用的 Q。下一步读 R。'],
+  ['R 换入时，MFU 留下 Q，LRU 留下 P。','P 虽然刚用过，计数却更高，因此被 MFU 换出。新装入的 R 从 1 开始计数。'],
+  ['再读 Q，MFU 省下了一次主存访问。','左边命中 Q，计数升至 2，所以下次缺失会先换它。右边要从主存取回 Q，多等 100 ns。'],
+  ["R 也命中，两个块的计数都是 2。","MFU 遇到平局就比较最近使用时间。R 刚刚命中，Q 更久没用，因此先换 Q。"],
+  ["Q 的计数升至 3，超过 R 的 2。","两边都有 Q 和 R。Q 既是最高频的块，也是最近使用的块，恰好让两种策略作出相反选择。"],
+  ["P 回来了，它在 MFU 中的计数重新从 1 开始。","P 上次的 3 次访问已经失效。MFU 换出 Q，LRU 换出 R。"],
+  ["再读 P，左边两块各有 2 次。","R 最后一次被访问是在第 7 步。按 LRU 破除平局后，MFU 会先换 R。"],
+  ["Q 很快被复用，MFU 这次多等 100 ns。","第 9 步换出的 Q 仍然有用。右边直接命中，之前积累的主存访问优势被抵消。"],
+  ["同样读 R，两边都保住了 Q。","MFU 中 P 的计数高于 Q。LRU 中 P 也比 Q 更久没用。两条规则这次选中了同一块。"],
+  ["Q 和 R 同为 1 次，按最近使用顺序选 Q。","P 进入后，P 和 R 的计数又都为 1。此时 R 更久没用，下次会先换 R。"],
+  ["再次命中 P，优先淘汰对象随之改变。","P 从 1 次变成 2 次，超过 R。即使刚读过 P，MFU 仍准备换掉它。"],
+  ["读 Q，MFU 换出 P，LRU 换出 R。","左边认为 P 可能已读完，右边则保留最近刚用过的 P。接下来观察 R 是否会被复用。"],
+  ["再读 Q，热度从 P 转到 Q。","两边都命中。左边 Q 有 2 次，R 只有 1 次。右边的 R 已不在缓存中。"],
+  ["R 被复用，MFU 重新少了一次主存访问。","左边直接命中 R，右边得从主存取回 R。此时左边 Q、R 计数相同，Q 更久没用。"],
+  ["平局时，两边都先换掉 Q。","P 重新装入，计数为 1。MFU 还记得 R 已经用了 2 次。"],
+  ["Q 重新装入，旧的 2 次计数不再保留。","MFU 换出计数更高的 R，LRU 也换出更久没用的 R。两边暂时拥有一样的内容。"],
+  ["连续读 Q，MFU 开始优先淘汰 Q。","Q 的计数升到 2。虽然才访问过它，MFU 依然会在新块到来时先换它。"],
+  ["P、Q 各有 2 次，Q 更久没用。","MFU 和 LRU 都把 Q 放在淘汰位。再读一次 P，看看平局如何被打破。"],
+  ["P 增至 3 次，MFU 转而优先换 P。","这一次命中只改变了计数和访问顺序。下一个新块 R 将让这个差异显现出来。"],
+  ["R 进入时，MFU 保住了 Q，LRU 保住了 P。","P 的 3 次高于 Q 的 2 次。若下一笔读 Q，左边就能命中。若读 P，右边更有利。"],
+  ["24 次 L2 请求，MFU 少访问了 2 次主存。","MFU 缺失 11 次，LRU 缺失 13 次。所有小块都在 L1 缺失，这段序列总共少等 200 ns。"]
+ ],
+ both:[
+  ['从空缓存开始，跟踪同一批 CPU 请求。','两级都只展示第 0 组。一次访问先查 L1，缺失才查 L2，二级也缺失再去主存。'],
+  ['第一次读 Q₀，两级都缺失。','从主存取回 4 KiB 的 Q 放进 L2，再把其中 64 B 的 Q₀ 放进 L1。下方数字是本次访问耗时。'],
+  ['读 P₀，BIP 先把新块放在低位。','第 2 次缺失抽到 585，下一次若要替换，BIP 会先换 P₀。L2 的两个块计数都为 1，按 LRU 先换 Q。'],
+  ['再次读 P₀，命中后升为高优先级。','两边都在 L1 找到数据。L2 没有收到请求，P 的计数仍为 1。'],
+  ['同属 P 的另一个小块，只在 L2 命中。','P₁₆ 在 L1 缺失，L2 中 P 的计数增至 2。BIP 抽到 502，保留之前用过的 P₀。'],
+  ['P₃₂ 进来时，两边换出了不同的小块。','BIP 换出低优先级的 P₁₆，LRU 换出更久没用的 P₀。两边的 L2 都命中 P。'],
+  ['第一处收益，BIP 少了一次 L2 查询。','左边直接命中 P₀，右边得去 L2 找 P。两级的输入序列开始不同，这次节省 0.613210 ns。'],
+  ['R 来了，MFU 换出 P，LRU 换出 Q。','P 有 3 次，Q 只有 1 次。L1 这次抽到 83，小于 148，优先保留 R₀。L2 换出 P 不会清除 L1 的 P₀。'],
+  ['第二处收益，MFU 让 Q 命中，省去主存等待。','前 8 步合计少查 1 次 L2、少读 1 次主存。接下来连续读取 R 的不同小块，观察 L2 计数如何变化。'],
+  ["继续读 R₀，两套方案都在 L1 命中。","第 7 步装入的小块还在。L1 命中后访问就结束，左边 L2 的 R 仍只计 1 次。"],
+  ["读 R₁₆，两个不同的小块共用一个大块。","两边都要查 L2，但都命中 R。左边的 Q 和 R 各有 2 次，按最近使用顺序先换 Q。"],
+  ["继续向后读 R₃₂，BIP 仍保留 R₀。","两边的 L2 都命中 R。左边保留了最早读入的 R₀，右边只留下最近的 R₁₆、R₃₂。"],
+  ["再读 R₄₈，仍然不用访问主存。","同一个 4 KiB 大块承接了多次 L1 缺失。左边 R 的驻留计数已经升至 4。"],
+  ["回头读 R₀，BIP 又少查了一次 L2。","右边的 R₀ 已被换出，只能在 L2 命中。左边直接命中 L1，R 的二级计数保持 4。"],
+  ["重新读取 P₀，两边都要去主存。","MFU 换出计数为 4 的 R，LRU 换出更久没用的 Q。左边 L1 中的 R₀ 仍有效。"],
+  ["L2 已换出 R，L1 仍能命中 R₀。","这个模型不要求 L2 包含全部 L1 数据。只要小块仍在 L1，就不必重新取回整个 R。"],
+  ["读 Q₀，MFU 再省一次主存访问。","左边的 Q 自第 1 步起一直在 L2，右边刚在第 14 步把它换掉。BIP 抽到 40，保护 Q₀。"],
+  ["重复读 Q₀，两边都停在 L1。","虽然 Q₀ 又被读了一次，左边 L2 的 Q 仍是 3 次。只有真正到达 L2 的请求才计数。"],
+  ["换到 P₁₆，BIP 继续保留 Q₀。","两边 L1 同时缺失，L2 同时命中。左边 P 的计数从 1 增至 2。"],
+  ["读 P₃₂，左边两个大块的计数追平。","P 和 Q 各为 3 次。刚读过 P，所以左边在平局时会先换 Q。"],
+  ["P₄₈ 抽到 140，成为新的高优先级块。","P 的二级计数升至 4，超过 Q 的 3 次。右边 L1 还留着 P₃₂，左边却已把它换出。"],
+  ["立刻回读 P₃₂，BIP 多查了一次 L2。","右边直接命中 L1，左边要去 L2 取 P。左边 P 的计数也因此从 4 增至 5。"],
+  ["读 R₁₆，MFU 换掉访问了 5 次的 P。","左边留下 Q，右边留下 P。两边均访问主存，接下来的请求将检验这次选择。"],
+  ["P 又被用到，MFU 为这次判断多付了 100 ns。","两边都没有 P₁₆。右边在 L2 找到 P，左边得从主存重取，P 的计数从 1 重新开始。"],
+  ["24 步结束，共少查 1 次 L2、少读 1 次主存。","末次读 Q₁₆ 时两边都要访问主存。全程缺失次数为 18 / 7 对 19 / 8，合计节省 100.613210 ns。"]
+ ]
+};
+const endings={
+ l1:['改读 C，轮到 LRU 命中。','只改最后一笔访问，累计缺失变为 BIP 18 次、LRU 17 次。BIP 保留了 A，却恰好把要用的 C 换掉了。'],
+ l2:['改读 P，MFU 这一步多等 100 ns，全程打平。','LRU 保住了 P，MFU 得重新访问主存。24 步下来两边各缺失 12 次，高频数据仍可能继续被复用。']
+};
+function render(n,animate=false){
+ step=Math.max(0,Math.min(n,seq.length));
+ if(step===seq.length)pause();
+ $('position').innerHTML='第 <b>'+step+'</b> / '+seq.length+' 步';
+ const phase=Math.max(0,Math.floor((step-1)/8));
+ $('phase').textContent=phases[mode][phase];
+ $('tape').querySelectorAll('.segment').forEach((el,i)=>el.classList.toggle('active',i===phase));
+ $('tape').querySelectorAll('.token,.queueStep').forEach(button=>{
+   const at=Number(button.dataset.step||button.dataset.at);
+   if(button.dataset.step)button.classList.toggle('past',at<step);
+   if(at===step)button.setAttribute('aria-current','step');
+   else button.removeAttribute('aria-current');
+ });
+ $('ours').innerHTML=panel(true,animate);
+ $('base').innerHTML=panel(false,animate);
+ if(mode==='l1')renderFull(animate);
+ else $('fullQueue').replaceChildren();
+ const [heading,text]=alt&&step===seq.length?endings[mode]:story[mode][step];
+ $('lesson').textContent=heading;
+ $('reason').textContent=text;
+ $('fork').innerHTML=mode==='both'?'实测对比'+icon('right'):icon('switch')+'末次改读 '+(mode==='l1'?(alt?'A':'C'):(alt?'Q':'P'));
+ $('config').textContent='教学示例 · '+({l1:'L1 · 2 KiB · 16 组 × 2 路 · 64 B / 块',l2:'L2 · 128 KiB · 16 组 × 2 路 · 4 KiB / 块',both:'两级均为 16 组 × 2 路 · 主存延迟 100 ns'})[mode]+(mode==='l2'?'':' · 种子 2202');
+ $('prev').disabled=step===0;
+ $('reset').disabled=step===0&&!alt;
+ $('next').disabled=step===seq.length;
+ playLabel();
+}
+function playLabel(){
+ const label=timer?'暂停':step===seq.length?'重播':'播放';
+ $('play').innerHTML=icon(timer?'pause':'play')+'<span class="playLabel">'+label+'</span>';
+ $('play').setAttribute('aria-label',label);
+ $('play').title=label+'（空格）';
+}
+function pause(){clearInterval(timer);timer=null;playLabel()}
+function toggle(){
+ if(timer){pause();return}
+ if(step===seq.length)render(0);
+ timer=setInterval(()=>render(step+1,true),3300);
+ render(step+1,true);
+}
+function seek(n){pause();render(n,n===step+1)}
+function flip(){
+ pause();
+ if(mode==='both'){view('data');return}
+ alt=!alt;initSequence();render(seq.length,true);
+}
+function view(target){
+ pause();
+ mode=target;alt=false;
+ document.querySelectorAll('nav button').forEach(btn=>btn.setAttribute('aria-pressed',btn.dataset.mode===mode));
+ $('title').innerHTML=pages[mode][0];
+ $('lead').innerHTML=pages[mode][1];
+ $('sim').hidden=!(mode in defaults);
+ $('sim').classList.toggle('combo',mode==='both');
+ $('sim').classList.toggle('withQueue',mode==='l1');
+ $('address').hidden=mode!=='addr';
+ $('results').hidden=mode!=='data';
+ architecture();
+ if(mode==='data')buildResults();
+ else if(mode==='addr')showAddress();
+ else{initSequence();render(defaults[mode])}
+ window.scrollTo(0,0);
+}
+function showAddress(){
+ const a=selected*64+offset;
+ $('title').innerHTML='读地址 <em>'+a+'</em>，数据在哪里？';
+ $('lineTitle').textContent='第 '+selected+' 号小块 · 地址 '+selected*64+'–'+(selected*64+63);
+ $('pageCells').innerHTML=Array.from({length:64},(_,i)=>{
+   const alias=small(i);
+   return `<button data-cell="${i}" class="${alias?'alias':''}" aria-pressed="${i===selected}">${alias?alias+'·':''}${i}</button>`;
+ }).join('');
+ $('byteCells').innerHTML=Array.from({length:8},(_,i)=>`<button data-offset="${i*8}" aria-pressed="${i*8===offset}">${i*8}–${i*8+7}</button>`).join('');
+ $('addrCalc').textContent=a+' = '+selected+' × 64 + '+offset+'，读取字节 '+a+'–'+(a+7);
+ $('addrGroup').textContent='块号 '+selected+' 除以 16 余 '+selected%16+'，查 L1 第 '+selected%16+' 组。若缺失，再查 L2 第 0 组的 P 块。';
+}
+function dialog(title,body){
+ pause();$('dialogTitle').textContent=title;$('body').innerHTML=body;$('more').showModal();$('more').scrollTop=0;
+}
+function guide(){
+ dialog('两级缓存原理速查',`
+ <h3>L1 · 双峰插入策略（Bimodal Insertion Policy）</h3>
+ <p>从左往右读，MRU 是队首，LRU 是队尾。全队列示意不限制容量，所有访问过的块都保留。第 6 步，BIP 排列为 A → B → C → D。第 7 步命中中间的 B，变为 B → A → C → D。</p>
+ <p>下方两路缓存独立回放同一序列，组内只能保留两个块，命中和抽数结果可能与全队列不同。只有两路缓存计入命中和缺失统计。展开两路记录可逐步查看，短横线代表空位。</p>
+ <p>点选任意一步，下方大卡片就会按同一顺序展示队列。命中时，块直接移到左端。卡片角上的路号表示实际存放位置，优先级变化不会把数据搬到另一路。</p>
+ <p>组满后发生缺失，先换掉队尾的块，再为新块抽数。即使刚装入的块也可能排在队尾。BIP 不按访问次数排序。</p>
+ <div class="ratio"><i></i></div>
+ <p>每组独立使用 xorshift32。每次缺失都抽一次，低 10 位为 0–147 时优先保留（14.45%），148–1023 时优先换出（85.55%）。空位优先，第一块装入后下一块仍填空位。种子 2202 的前五次抽数为 627、585、502、285、83。</p>
+ <h3>L2 · 最高频优先淘汰（Most Frequently Used）</h3>
+ <p>每个 4 KiB 块可容纳 64 个 L1 小块。连续读取其中不同的小块，会让同一个 L2 块的计数迅速增大。如果这段数据已经读完，换出它就可能保住稍后还会访问的块。若继续复用它，MFU 也会失手。</p>
+ <p>计数只覆盖本次驻留，装入记 1，L2 命中加 1，换出后清零。计数相同按 LRU 处理。L2 换出不会反向清除 L1 副本。</p>
+ <h3>对照 · 两级 LRU（Least Recently Used）</h3>
+ <p>LRU 在装入或命中时都把该块标为最近使用。组满后再缺失，就换掉最久没有使用的块。两套方案用同样的硬件、相同的 CPU 请求，均关闭受害者缓存。</p>
+ <h3>演示与实验</h3>
+ <p>前三页使用手选地址解释原因，对应 src/classic.cpp 和 src/compare.cpp 的规则。实测页采用 PolyBench 轨迹回放数据。两级均为 16 组、2 路、2 个 bank，模型参数见 experiments/model.json。</p>`);
+}
+function mapping(){
+ const rows=seq.map((a,i)=>{
+  const line=Math.floor(a/64),page=Math.floor(a/4096);
+  return `<tr class="${step===i+1?'highlight':''}"><td>${i+1} · ${item(a)}</td><td>${a}</td><td>${line} / ${line%16}</td><td>${big(page)} · ${page} / ${page%16}</td></tr>`;
+ }).join('');
+ const notes={l1:'四个 L1 小块都映射到第 0 组，位于同一个 4 KiB 大块 P 中。L1 缺失不一定要访问主存。',l2:'24 次各读不同的 L1 小块，因此全部缺失。地址 8、72、136 落在同一个大块 P，因而 L2 可以命中。',both:'P、Q、R 分别代表 L2 块 0、16、32。下标表示大块内的 64 B 小块编号。只有 L1 缺失时才真的查询 L2。'};
+ dialog('从地址到缓存组',`<p>每步从十进制字节地址读取 8 B。地址整除块大小得到块号，块号除以 16 的余数就是组号。</p><table><thead><tr><th>步骤</th><th>地址</th><th>L1 块 / 组</th><th>L2 块 / 组</th></tr></thead><tbody>${rows}</tbody></table><p>${notes[mode]}</p><button class="btn primary" data-mode="addr">拆开一个 4 KiB 大块 ${icon('right')}</button>`);
+ const selectedRow=$('body').querySelector('tr.highlight');
+ if(selectedRow)$('more').scrollTop=Math.max(0,selectedRow.offsetTop-$('more').clientHeight/2);
+}
+
+// Embedded data from experiments/validation. No server, network, or external dependencies.
+const data={"groups":{"training":{"design":0.2802340051555767,"lru":0.2856007443829703,"bip_lru":0.28176825880009704,"lru_mfu":0.28396966267101426,"wins":4.0,"ties":1.0,"losses":3.0},"V2":{"design":0.3501743588946862,"lru":0.3577823866011894,"bip_lru":0.35008196392466834,"lru_mfu":0.3578747815712072,"wins":17.0,"ties":3.0,"losses":10.0},"V7":{"design":0.40815113366311156,"lru":0.41067780896300904,"bip_lru":0.4020621731403954,"lru_mfu":0.4167541209603462,"wins":16.0,"ties":3.0,"losses":11.0},"new60":{"design":0.3791627462788989,"lru":0.3842300977820992,"bip_lru":0.3760720685325319,"lru_mfu":0.38731445126577674,"wins":33.0,"ties":6.0,"losses":21.0},"original4":{"design":0.2835549770924221,"lru":0.28938730649382904,"bip_lru":0.2831423122328107,"lru_mfu":0.28979997135344043,"wins":4.0,"ties":1.0,"losses":3.0},"other26":{"design":0.3938716338460492,"lru":0.39882129644183306,"bip_lru":0.3903689541171043,"lru_mfu":0.40231667894459766,"wins":29.0,"ties":5.0,"losses":18.0},"kernel:2mm":{"design":0.37867939030120734,"lru":0.3828355705648359,"bip_lru":0.37867939030120734,"lru_mfu":0.3828355705648359,"wins":1.0,"ties":0.0,"losses":1.0},"kernel:3mm":{"design":0.3676758022036243,"lru":0.38175514949214506,"bip_lru":0.3676758022036243,"lru_mfu":0.38175514949214506,"wins":2.0,"ties":0.0,"losses":0.0},"kernel:adi":{"design":0.45325903800399797,"lru":0.48311994154324134,"bip_lru":0.4521454150544562,"lru_mfu":0.4842335644927831,"wins":2.0,"ties":0.0,"losses":0.0},"kernel:atax":{"design":0.28571717567030563,"lru":0.28510587084958033,"bip_lru":0.28571717567030563,"lru_mfu":0.28510587084958033,"wins":0.0,"ties":0.0,"losses":2.0},"kernel:bicg":{"design":0.32071198794807465,"lru":0.32235740101235777,"bip_lru":0.32071198794807465,"lru_mfu":0.32235740101235777,"wins":2.0,"ties":0.0,"losses":0.0},"kernel:cholesky":{"design":0.24466950886163447,"lru":0.24442640545402133,"bip_lru":0.24466950886163447,"lru_mfu":0.24442640545402133,"wins":0.0,"ties":0.0,"losses":2.0},"kernel:correlation":{"design":0.5523788347537,"lru":0.5701885854025566,"bip_lru":0.552472660987515,"lru_mfu":0.5700947591687415,"wins":1.0,"ties":0.0,"losses":1.0},"kernel:covariance":{"design":0.5494471255865139,"lru":0.568104783357722,"bip_lru":0.5494471255865139,"lru_mfu":0.568104783357722,"wins":1.0,"ties":0.0,"losses":1.0},"kernel:deriche":{"design":0.9585782054248112,"lru":0.8891915136681905,"bip_lru":0.8727214277315345,"lru_mfu":0.9743548739102932,"wins":1.0,"ties":0.0,"losses":1.0},"kernel:doitgen":{"design":0.2788259645617339,"lru":0.2858791375332348,"bip_lru":0.2788259645617339,"lru_mfu":0.2858791375332348,"wins":2.0,"ties":0.0,"losses":0.0},"kernel:durbin":{"design":0.2515759595475201,"lru":0.2512755911094636,"bip_lru":0.2515759595475201,"lru_mfu":0.2512755911094636,"wins":0.0,"ties":0.0,"losses":2.0},"kernel:fdtd-2d":{"design":0.3497588322783597,"lru":0.3642481398938838,"bip_lru":0.3451423833886501,"lru_mfu":0.3688645887835934,"wins":2.0,"ties":0.0,"losses":0.0},"kernel:floyd-warshall":{"design":0.2197636334273983,"lru":0.21974818758616887,"bip_lru":0.2197636334273983,"lru_mfu":0.21974818758616887,"wins":0.0,"ties":0.0,"losses":2.0},"kernel:gemm":{"design":0.23623236273135753,"lru":0.23662325708334292,"bip_lru":0.23623236273135753,"lru_mfu":0.23662325708334292,"wins":2.0,"ties":0.0,"losses":0.0},"kernel:gemver":{"design":0.3788317698431851,"lru":0.3758891283153461,"bip_lru":0.37928189993078043,"lru_mfu":0.3758891283153461,"wins":1.0,"ties":0.0,"losses":1.0},"kernel:gesummv":{"design":0.4043774521275286,"lru":0.35709947027052713,"bip_lru":0.4043774521275286,"lru_mfu":0.35709947027052713,"wins":0.0,"ties":0.0,"losses":2.0},"kernel:gramschmidt":{"design":0.5238016741173055,"lru":0.5606138630733477,"bip_lru":0.5238016741173055,"lru_mfu":0.5606138630733477,"wins":2.0,"ties":0.0,"losses":0.0},"kernel:heat-3d":{"design":0.3660716391227178,"lru":0.39686718752172667,"bip_lru":0.3660716391227178,"lru_mfu":0.39686718752172667,"wins":1.0,"ties":0.0,"losses":1.0},"kernel:jacobi-1d":{"design":0.23373655594111667,"lru":0.23373655594111667,"bip_lru":0.23373655594111667,"lru_mfu":0.23373655594111667,"wins":0.0,"ties":2.0,"losses":0.0},"kernel:jacobi-2d":{"design":0.24098197118876402,"lru":0.23933131175031838,"bip_lru":0.23933131175031838,"lru_mfu":0.24098197118876402,"wins":0.0,"ties":1.0,"losses":1.0},"kernel:lu":{"design":0.36353278216218265,"lru":0.3649602525514436,"bip_lru":0.36353278216218265,"lru_mfu":0.3649602525514436,"wins":1.0,"ties":0.0,"losses":1.0},"kernel:ludcmp":{"design":0.43463009752148163,"lru":0.43853258564093234,"bip_lru":0.4346033177800347,"lru_mfu":0.43861292486527315,"wins":1.0,"ties":0.0,"losses":1.0},"kernel:mvt":{"design":0.379743161685834,"lru":0.3892867932587497,"bip_lru":0.379743161685834,"lru_mfu":0.3892867932587497,"wins":2.0,"ties":0.0,"losses":0.0},"kernel:nussinov":{"design":0.37128839877926134,"lru":0.3964887862920744,"bip_lru":0.37128839877926134,"lru_mfu":0.3964887862920744,"wins":2.0,"ties":0.0,"losses":0.0},"kernel:seidel-2d":{"design":0.218941409526398,"lru":0.21894140952639798,"bip_lru":0.218941409526398,"lru_mfu":0.21894140952639798,"wins":0.0,"ties":2.0,"losses":0.0},"kernel:symm":{"design":0.39024411437972406,"lru":0.39395876748312514,"bip_lru":0.39024411437972406,"lru_mfu":0.39395876748312514,"wins":1.0,"ties":0.0,"losses":1.0},"kernel:syr2k":{"design":0.4285700943346055,"lru":0.43388921115425594,"bip_lru":0.4285700943346055,"lru_mfu":0.43388921115425594,"wins":2.0,"ties":0.0,"losses":0.0},"kernel:syrk":{"design":0.3130906799003201,"lru":0.3229614468051646,"bip_lru":0.3130906799003201,"lru_mfu":0.3229614468051646,"wins":2.0,"ties":0.0,"losses":0.0},"kernel:trisolv":{"design":0.4047798932751917,"lru":0.40463220300544217,"bip_lru":0.4047798932751917,"lru_mfu":0.40463220300544217,"wins":0.0,"ties":1.0,"losses":1.0},"kernel:trmm":{"design":0.47498687316111005,"lru":0.5148544263222625,"bip_lru":0.47498687316111005,"lru_mfu":0.5148544263222625,"wins":2.0,"ties":0.0,"losses":0.0}},"programs":[{"program":"gemm-MINI","kernel":"gemm","stage":"training","N1":61002.0,"design":0.2415698166398916,"lru":0.24200541601914694,"m1":2168.6666666666665,"m2":6.0,"lru_m1":2212.0,"lru_m2":6.0},{"program":"atax-MINI","kernel":"atax","stage":"training","N1":11215.0,"design":0.3059042663100015,"lru":0.3064145911725368,"m1":613.6666666666666,"m2":7.0,"lru_m1":623.0,"lru_m2":7.0},{"program":"jacobi-2d-MINI","kernel":"jacobi-2d","stage":"training","N1":188161.0,"design":0.24114308588921193,"lru":0.2411430858892119,"m1":8761.0,"m2":5.0,"lru_m1":8761.0,"lru_m2":5.0},{"program":"nussinov-MINI","kernel":"nussinov","stage":"training","N1":118472.0,"design":0.2901189750433295,"lru":0.30410277726382606,"m1":14676.333333333334,"m2":5.0,"lru_m1":17378.0,"lru_m2":5.0},{"program":"gemm-SMALL","kernel":"gemm","stage":"training","N1":1352402.0,"design":0.23422163203790983,"lru":0.23416054931743668,"m1":47694.333333333336,"m2":36.0,"lru_m1":48375.0,"lru_m2":31.0},{"program":"atax-SMALL","kernel":"atax","stage":"training","N1":100813.0,"design":0.27942890707216994,"lru":0.2781049173420095,"m1":6206.666666666667,"m2":32.0,"lru_m1":5989.0,"lru_m2":32.0},{"program":"jacobi-2d-SMALL","kernel":"jacobi-2d","stage":"training","N1":3717121.0,"design":0.23758703846982654,"lru":0.23756013592885464,"m1":162081.0,"m2":34.0,"lru_m1":162081.0,"lru_m2":33.0},{"program":"nussinov-SMALL","kernel":"nussinov","stage":"training","N1":3012212.0,"design":0.411898319782273,"lru":0.4413144821307398,"m1":875055.3333333334,"m2":717.6666666666666,"lru_m1":957204.0,"lru_m2":1100.0},{"program":"2mm-V2","kernel":"2mm","stage":"V2","N1":96925.0,"design":0.35684820662023903,"lru":0.33141087872066033,"m1":21427.666666666668,"m2":11.0,"lru_m1":17407.0,"lru_m2":11.0},{"program":"3mm-V2","kernel":"3mm","stage":"V2","N1":164929.0,"design":0.3223836964350317,"lru":0.3268775482540972,"m1":27798.333333333332,"m2":15.0,"lru_m1":29007.0,"lru_m2":15.0},{"program":"adi-V2","kernel":"adi","stage":"V2","N1":347009.0,"design":0.4490857575240604,"lru":0.4784878548279728,"m1":133702.66666666666,"m2":10.0,"lru_m1":150341.0,"lru_m2":10.0},{"program":"atax-V2","kernel":"atax","stage":"V2","N1":21577.0,"design":0.29077158338354114,"lru":0.2905252800667377,"m1":1213.6666666666667,"m2":10.0,"lru_m1":1205.0,"lru_m2":10.0},{"program":"bicg-V2","kernel":"bicg","stage":"V2","N1":24704.0,"design":0.33304859115932645,"lru":0.33456275121437823,"m1":3166.0,"m2":11.0,"lru_m1":3227.0,"lru_m2":11.0},{"program":"cholesky-V2","kernel":"cholesky","stage":"V2","N1":90972.0,"design":0.24678421383869031,"lru":0.24648537855603925,"m1":4325.333333333333,"m2":7.0,"lru_m1":4281.0,"lru_m2":7.0},{"program":"correlation-V2","kernel":"correlation","stage":"V2","N1":113607.0,"design":0.5162133726912368,"lru":0.5524027681216827,"m1":54949.333333333336,"m2":11.0,"lru_m1":61654.0,"lru_m2":11.0},{"program":"covariance-V2","kernel":"covariance","stage":"V2","N1":110886.0,"design":0.5182276313571296,"lru":0.555596319679671,"m1":54280.666666666664,"m2":9.0,"lru_m1":61038.0,"lru_m2":9.0},{"program":"deriche-V2","kernel":"deriche","stage":"V2","N1":108231.0,"design":0.6163134200367733,"lru":0.6313660265912724,"m1":66181.0,"m2":34.0,"lru_m1":69327.0,"lru_m2":31.0},{"program":"doitgen-V2","kernel":"doitgen","stage":"V2","N1":93644.0,"design":0.24038714051087096,"lru":0.24066216955704584,"m1":3509.0,"m2":7.0,"lru_m1":3551.0,"lru_m2":7.0},{"program":"durbin-V2","kernel":"durbin","stage":"V2","N1":10903.0,"design":0.25740521770766456,"lru":0.25719899587269557,"m1":28.666666666666668,"m2":5.0,"lru_m1":25.0,"lru_m2":5.0},{"program":"fdtd-2d-V2","kernel":"fdtd-2d","stage":"V2","N1":362072.0,"design":0.3453574440755798,"lru":0.36466407258224887,"m1":78004.33333333333,"m2":12.0,"lru_m1":89404.0,"lru_m2":12.0},{"program":"floyd-warshall-V2","kernel":"floyd-warshall","stage":"V2","N1":2370816.0,"design":0.21978290154557192,"lru":0.21978040126859277,"m1":36936.666666666664,"m2":7.0,"lru_m1":36927.0,"lru_m2":7.0},{"program":"gemm-V2","kernel":"gemm","stage":"V2","N1":154226.0,"design":0.23791087864994662,"lru":0.23824221599470907,"m1":5568.666666666667,"m2":9.0,"lru_m1":5652.0,"lru_m2":9.0},{"program":"gemver-V2","kernel":"gemver","stage":"V2","N1":37918.0,"design":0.377593949100691,"lru":0.37908177335302495,"m1":7595.0,"m2":17.0,"lru_m1":7687.0,"lru_m2":17.0},{"program":"gesummv-V2","kernel":"gesummv","stage":"V2","N1":14282.0,"design":0.41905663945292443,"lru":0.37321544937683804,"m1":2913.6666666666665,"m2":12.0,"lru_m1":1846.0,"lru_m2":12.0},{"program":"gramschmidt-V2","kernel":"gramschmidt","stage":"V2","N1":157360.0,"design":0.504630567954584,"lru":0.5574629063929842,"m1":73993.33333333333,"m2":10.0,"lru_m1":87551.0,"lru_m2":10.0},{"program":"heat-3d-V2","kernel":"heat-3d","stage":"V2","N1":384101.0,"design":0.2657136076639564,"lru":0.2632688628876259,"m1":33308.333333333336,"m2":10.0,"lru_m1":31777.0,"lru_m2":10.0},{"program":"jacobi-1d-V2","kernel":"jacobi-1d","stage":"V2","N1":8833.0,"design":0.2448000398505604,"lru":0.2448000398505604,"m1":13.0,"m2":3.0,"lru_m1":13.0,"lru_m2":3.0},{"program":"jacobi-2d-V2","kernel":"jacobi-2d","stage":"V2","N1":460801.0,"design":0.23948284162577774,"lru":0.23948284162577774,"m1":20737.0,"m2":9.0,"lru_m1":20737.0,"lru_m2":9.0},{"program":"lu-V2","kernel":"lu","stage":"V2","N1":177100.0,"design":0.31543151366459626,"lru":0.3130354587803501,"m1":29327.0,"m2":7.0,"lru_m1":28635.0,"lru_m2":7.0},{"program":"ludcmp-V2","kernel":"ludcmp","stage":"V2","N1":128221.0,"design":0.3630926550825008,"lru":0.3612450368036437,"m1":30231.333333333332,"m2":11.0,"lru_m1":29845.0,"lru_m2":11.0},{"program":"mvt-V2","kernel":"mvt","stage":"V2","N1":18928.0,"design":0.3822699074739364,"lru":0.400487808114962,"m1":3525.6666666666665,"m2":11.0,"lru_m1":4088.0,"lru_m2":11.0},{"program":"nussinov-V2","kernel":"nussinov","stage":"V2","N1":317060.0,"design":0.3680167184759983,"lru":0.3975303266258753,"m1":80432.0,"m2":8.0,"lru_m1":95692.0,"lru_m2":8.0},{"program":"seidel-2d-V2","kernel":"seidel-2d","stage":"V2","N1":699841.0,"design":0.2193214078397808,"lru":0.21932140783978077,"m1":9409.0,"m2":8.0,"lru_m1":9409.0,"lru_m2":8.0},{"program":"symm-V2","kernel":"symm","stage":"V2","N1":95202.0,"design":0.3450715215506677,"lru":0.35265489767021707,"m1":19512.666666666668,"m2":9.0,"lru_m1":20690.0,"lru_m2":9.0},{"program":"syr2k-V2","kernel":"syr2k","stage":"V2","N1":139402.0,"design":0.40179400645614843,"lru":0.40953600154947567,"m1":41822.0,"m2":11.0,"lru_m1":43582.0,"lru_m2":11.0},{"program":"syrk-V2","kernel":"syrk","stage":"V2","N1":93482.0,"design":0.27384656912204136,"lru":0.28093974656083526,"m1":8438.666666666666,"m2":8.0,"lru_m1":9520.0,"lru_m2":8.0},{"program":"trisolv-V2","kernel":"trisolv","stage":"V2","N1":4844.0,"design":0.4274209742636939,"lru":0.4271255937241949,"m1":250.33333333333334,"m2":9.0,"lru_m1":248.0,"lru_m2":9.0},{"program":"trmm-V2","kernel":"trmm","stage":"V2","N1":47601.0,"design":0.40716779172706463,"lru":0.4460207855717317,"m1":14332.0,"m2":6.0,"lru_m1":17348.0,"lru_m2":6.0},{"program":"2mm-V7","kernel":"2mm","stage":"V7","N1":458437.0,"design":0.4005105739821757,"lru":0.4342602624090115,"m1":138724.66666666666,"m2":23.0,"lru_m1":163956.0,"lru_m2":23.0},{"program":"3mm-V7","kernel":"3mm","stage":"V7","N1":816565.0,"design":0.4129679079722169,"lru":0.436632750730193,"m1":265146.3333333333,"m2":32.0,"lru_m1":296659.0,"lru_m2":32.0},{"program":"adi-V7","kernel":"adi","stage":"V7","N1":1526549.0,"design":0.45743231848393556,"lru":0.4877520282585099,"m1":574058.3333333334,"m2":258.0,"lru_m1":655082.0,"lru_m2":224.0},{"program":"atax-V7","kernel":"atax","stage":"V7","N1":63856.0,"design":0.28066276795707007,"lru":0.27968646163242294,"m1":3940.6666666666665,"m2":21.0,"lru_m1":3839.0,"lru_m2":21.0},{"program":"bicg-V7","kernel":"bicg","stage":"V7","N1":73056.0,"design":0.3083753847368229,"lru":0.31015205081033725,"m1":8140.333333333333,"m2":22.0,"lru_m1":8352.0,"lru_m2":22.0},{"program":"cholesky-V7","kernel":"cholesky","stage":"V7","N1":451632.0,"design":0.24255480388457862,"lru":0.24236743235200342,"m1":21090.0,"m2":18.0,"lru_m1":20952.0,"lru_m2":18.0},{"program":"correlation-V7","kernel":"correlation","stage":"V7","N1":532900.0,"design":0.5885442968161632,"lru":0.5879744026834304,"m1":325437.3333333333,"m2":22.0,"lru_m1":324779.0,"lru_m2":23.0},{"program":"covariance-V7","kernel":"covariance","stage":"V7","N1":524673.0,"design":0.5806666198158981,"lru":0.5806132470357728,"m1":313943.6666666667,"m2":20.0,"lru_m1":313898.0,"lru_m2":20.0},{"program":"deriche-V7","kernel":"deriche","stage":"V7","N1":264391.0,"design":1.3008429908128492,"lru":1.1470170007451086,"m1":164152.33333333334,"m2":1877.6666666666667,"lru_m1":169365.0,"lru_m2":1439.0},{"program":"doitgen-V7","kernel":"doitgen","stage":"V7","N1":624058.0,"design":0.31726478861259694,"lru":0.3310961055094238,"m1":105968.0,"m2":20.0,"lru_m1":120044.0,"lru_m2":20.0},{"program":"durbin-V7","kernel":"durbin","stage":"V7","N1":32123.0,"design":0.24574670138737562,"lru":0.24535218634623168,"m1":1060.6666666666667,"m2":5.0,"lru_m1":1040.0,"lru_m2":5.0},{"program":"fdtd-2d-V7","kernel":"fdtd-2d","stage":"V7","N1":1451332.0,"design":0.35416022048113965,"lru":0.3638322072055188,"m1":315422.3333333333,"m2":159.0,"lru_m1":360166.0,"lru_m2":25.0},{"program":"floyd-warshall-V7","kernel":"floyd-warshall","stage":"V7","N1":11943936.0,"design":0.2197443653092247,"lru":0.21971597390374498,"m1":187659.0,"m2":21.0,"lru_m1":187106.0,"lru_m2":21.0},{"program":"gemm-V7","kernel":"gemm","stage":"V7","N1":704258.0,"design":0.23455384681276845,"lru":0.23500429817197677,"m1":24687.666666666668,"m2":22.0,"lru_m1":25205.0,"lru_m2":22.0},{"program":"gemver-V7","kernel":"gemver","stage":"V7","N1":111079.0,"design":0.38006959058567924,"lru":0.37269648327766725,"m1":25926.666666666668,"m2":30.0,"lru_m1":24428.0,"lru_m2":31.0},{"program":"gesummv-V7","kernel":"gesummv","stage":"V7","N1":41762.0,"design":0.38969826480213277,"lru":0.3409834911642163,"m1":8002.666666666667,"m2":26.0,"lru_m1":4685.0,"lru_m2":26.0},{"program":"gramschmidt-V7","kernel":"gramschmidt","stage":"V7","N1":711360.0,"design":0.542972780280027,"lru":0.5637648197537113,"m1":382594.0,"m2":23.0,"lru_m1":406714.0,"lru_m2":23.0},{"program":"heat-3d-V7","kernel":"heat-3d","stage":"V7","N1":1449963.0,"design":0.4664296705814792,"lru":0.5304655121558275,"m1":603560.3333333334,"m2":18.0,"lru_m1":754976.0,"lru_m2":18.0},{"program":"jacobi-1d-V7","kernel":"jacobi-1d","stage":"V7","N1":24753.0,"design":0.22267307203167294,"lru":0.22267307203167294,"m1":25.0,"m2":3.0,"lru_m1":25.0,"lru_m2":3.0},{"program":"jacobi-2d-V7","kernel":"jacobi-2d","stage":"V7","N1":1999201.0,"design":0.24248110075175033,"lru":0.23917978187485903,"m1":91597.0,"m2":89.0,"lru_m1":91597.0,"lru_m2":23.0},{"program":"lu-V7","kernel":"lu","stage":"V7","N1":889200.0,"design":0.4116340506597691,"lru":0.4168850463225371,"m1":289544.6666666667,"m2":18.0,"lru_m1":297159.0,"lru_m2":18.0},{"program":"ludcmp-V7","kernel":"ludcmp","stage":"V7","N1":622361.0,"design":0.5061675399604625,"lru":0.515820134478221,"m1":296523.0,"m2":25.333333333333332,"lru_m1":306374.0,"lru_m2":25.0},{"program":"mvt-V7","kernel":"mvt","stage":"V7","N1":55488.0,"design":0.37721641589773164,"lru":0.3780857784025375,"m1":11549.333333333334,"m2":22.0,"lru_m1":11628.0,"lru_m2":22.0},{"program":"nussinov-V7","kernel":"nussinov","stage":"V7","N1":1554410.0,"design":0.3745600790825243,"lru":0.3954472459582736,"m1":413718.6666666667,"m2":22.0,"lru_m1":466665.0,"lru_m2":22.0},{"program":"seidel-2d-V7","kernel":"seidel-2d","stage":"V7","N1":3004241.0,"design":0.2185614112130152,"lru":0.2185614112130152,"m1":39169.0,"m2":19.0,"lru_m1":39169.0,"lru_m2":19.0},{"program":"symm-V7","kernel":"symm","stage":"V7","N1":452402.0,"design":0.43541670720878045,"lru":0.4352626372960332,"m1":163090.66666666666,"m2":20.0,"lru_m1":162977.0,"lru_m2":20.0},{"program":"syr2k-V7","kernel":"syr2k","stage":"V7","N1":622052.0,"design":0.4553461822130626,"lru":0.45824242075903626,"m1":245037.0,"m2":24.0,"lru_m1":247975.0,"lru_m2":24.0},{"program":"syrk-V7","kernel":"syrk","stage":"V7","N1":416132.0,"design":0.3523347906785988,"lru":0.364983147049494,"m1":93862.66666666667,"m2":17.0,"lru_m1":102446.0,"lru_m2":17.0},{"program":"trisolv-V7","kernel":"trisolv","stage":"V7","N1":14064.0,"design":0.3821388122866895,"lru":0.38213881228668944,"m1":688.0,"m2":20.0,"lru_m1":688.0,"lru_m2":20.0},{"program":"trmm-V7","kernel":"trmm","stage":"V7","N1":226202.0,"design":0.5428059545951555,"lru":0.5836880670727933,"m1":120507.33333333333,"m2":14.0,"lru_m1":135588.0,"lru_m2":14.0}],"values":[[0,0.28335084698131624,0.3979999166156553],[32,0.28144402867896207,0.3865805275029524],[128,0.2802786336031818,0.3796745412603944],[148,0.2802340051555767,0.3791627462788989],[256,0.280579955047677,0.3781100301466156],[1024,0.28396966267101426,0.38731445126577674]]};
+const ns=v=>v.toFixed(6);
+const fmt=v=>v.toLocaleString('en-US',{maximumFractionDigits:2});
+const gain=(a,b)=>Math.abs(a-b)<1e-12?0:100*(1-a/b);
+const names={training:'主测 8 例',new60:'扩展 60 例',V2:'V2 · 30 例',V7:'V7 · 30 例',original4:'原 4 个内核的新规模',other26:'另 26 个内核的新规模'};
+function buildResults(){
+ $('arch').innerHTML='<div class="dataTools"><div class="toggle"><button data-group="training">主测 8 例</button><button data-group="new60">扩展 60 例</button></div><select aria-label="按测试组或程序筛选" id="batch"></select></div>';
+ $('batch').innerHTML=Object.keys(data.groups).map(k=>`<option value="${k}">${names[k]||k.slice(7)+' · V2 / V7'}</option>`).join('');
+ $('batch').onchange=e=>pick(e.target.value);
+ pick(group);
+}
+function pick(k){
+ group=k;
+ const d=data.groups[k],g=gain(d.design,d.lru),main=k==='training',extended=k==='new60';
+ $('batch').value=k;
+ document.querySelectorAll('[data-group]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.group===k));
+ $('title').innerHTML=main?pages.data[0]:extended?'<em>BIP + MFU</em> 换一批规模还领先吗？':'<em>BIP + MFU</em> 在这组测试中表现如何？';
+ $('scoreTitle').textContent='BIP + MFU 相较双 LRU';
+ $('result').textContent=(g>0?'↓ ':g<0?'↑ ':'')+Math.abs(g).toFixed(3)+'%';
+ $('result').classList.toggle('bad',g<0);
+ $('tally').textContent=(names[k]||k.slice(7)+' · 2 例')+'　'+d.wins+' 胜 / '+d.ties+' 平 / '+d.losses+' 负';
+ const rows=[['LRU + LRU',d.lru],['BIP + LRU',d.bip_lru],['LRU + MFU',d.lru_mfu],['BIP + MFU',d.design]];
+ const min=Math.min(...rows.map(r=>r[1]));
+ $('ranks').innerHTML='<div><span>L1 + L2</span><span>AMAT (ns)</span><span>较双 LRU</span></div>'+rows.map(([name,time],i)=>{
+    const v=gain(time,d.lru),best=Math.abs(time-min)<1e-12,change=!i?'对照':!v?'持平':(v>0?'↓ ':'↑ ')+Math.abs(v).toFixed(3)+'%';
+    return `<div class="${best?'best':''}"><span>${name}${best?'<b>最低</b>':''}</span><span class="num">${ns(time)}</span><span class="${v<0?'bad':''}">${change}</span></div>`;
+ }).join('');
+ $('headline').textContent=main?'主测 8 例中，BIP + MFU 的平均访存时间最低。':extended?'扩展 60 例中，BIP + LRU 在这四种组合里最快。':g>0?'这组测试中，BIP + MFU 的平均耗时低于双 LRU。':g<0?'这组测试中，双 LRU 更快。':'这组测试中，两套方案持平。';
+ $('interval').textContent=main?'仅把 L1 改成 BIP，每次访问平均节省 3.832 ps。再把 L2 改成 MFU，平均再省 1.534 ps，这一步的收益来自 Nussinov-SMALL。':extended?'固定阈值 148，L2 改用 LRU 后均值降至 0.376072 ns。原组合相对双 LRU 的降幅为 1.319%，按内核重采样的 95% 区间为 −0.720% 至 +3.124%，跨过零。':k==='other26'?'按内核重采样的 95% 区间为 −0.995% 至 +3.211%，无法断言稳定领先。':'以上四种组合使用相同硬件，BIP 阈值固定为 148。可以在下方切换具体实例，比较两级缺失次数。';
+ const four=['atax','nussinov','gemm','jacobi-2d'];
+ const programs=data.programs.filter(p=>main?p.stage==='training':p.stage!=='training'&&(extended||p.stage===k||'kernel:'+p.kernel===k||k===(four.includes(p.kernel)?'original4':'other26')));
+ $('program').innerHTML=programs.map(p=>`<option>${p.program}</option>`).join('');
+ if(main)$('program').value='nussinov-SMALL';
+ if(extended)$('program').value='deriche-V7';
+ cost();
+}
+function currentProgram(){return data.programs.find(p=>p.program===$('program').value)}
+function costs(n,a,b){return [.209934,.613210*a/n,100*b/n]}
+function cost(){
+ const p=currentProgram();
+ const change=(a,b)=>Math.abs(a-b)<1e-7?'不变':(a>b?'增加 ':'减少 ')+fmt(Math.abs(a-b))+' 次';
+ $('metrics').textContent=`共 ${fmt(p.N1)} 次访问。相对双 LRU，BIP + MFU 的 L1 缺失${change(p.m1,p.lru_m1)}，L2 缺失${change(p.m2,p.lru_m2)}。`;
+ const max=Math.max(p.lru,p.design),bar=(name,t,a,b)=>`<div class="statRow"><strong>${name}</strong><span class="num">${ns(t)} ns</span></div><div class="meter" style="width:${t/max*100}%">${costs(p.N1,a,b).map(v=>`<i style="flex:${v*1000}" title="${ns(v)} ns"></i>`).join('')}</div>`;
+ $('bars').innerHTML=bar('双 LRU',p.lru,p.lru_m1,p.lru_m2)+bar('BIP + MFU',p.design,p.m1,p.m2);
+}
+function formula(){
+ const p=currentProgram();
+ const row=(name,a,b)=>`<tr><td>${name}</td><td>${fmt(a)}</td><td>${fmt(b)}</td></tr>`;
+ dialog(p.program+' 的 AMAT',`<p>每次都查 L1，一级缺失才查 L2，两级都缺失才访问主存。令 N 为 CPU 访问数，M₁、M₂ 为两级缺失次数。</p>
+ <table><tr><th>方案</th><th>M₁</th><th>M₂</th></tr>${row('双 LRU',p.lru_m1,p.lru_m2)+row('BIP + MFU',p.m1,p.m2)}</table>
+ <h3>平均访存时间（ns）</h3><p>AMAT = 0.209934 + 0.613210 × M₁/N + 100 × M₂/N</p>
+ <p>N = ${fmt(p.N1)}。两项都除以 N，避免把一级缺失率重复乘入主存项。BIP 取 3 个随机种子回放结果的均值，缺失次数可以有小数。</p>
+ <h3>以 BIP + MFU 为例</h3><p>${costs(p.N1,p.m1,p.m2).map(ns).join(' + ')} ≈ ${ns(p.design)} ns。计算采用未舍入数据。这里只计阵列和主存时间，关闭受害者缓存。</p>`);
+}
+function thresholds(){
+ dialog('148 是怎样选出来的？',`<p>保持 L2 为 MFU，改变 BIP 阈值。每组缺失时，低 10 位随机数小于阈值就优先保护新块。表中列出测试过的部分设置，AMAT 越低越好。</p>
+ <table><tr><th>阈值</th><th>主测 8 例 (ns)</th><th>扩展 60 例 (ns)</th></tr>${data.values.map(([x,a,b])=>`<tr class="${x===148?'highlight':''}"><td>${x}</td><td>${ns(a)}</td><td>${ns(b)}</td></tr>`).join('')}</table>
+ <h3>在主测中选型，扩展时固定参数</h3><p>主测用 GEMM、ATAX、Jacobi-2D、Nussinov 各两种规模。148 的均值最低，因此把高优先级插入概率定为 148/1024，约 14.45%。</p>
+ <p>扩展用 30 个内核的 V2、V7 新规模。表中 256 的平均时间更低。若同时改变 L2，BIP 256 + LRU 为 0.375059 ns。看过扩展结果再调参，需要另取样本验证。</p>`);
+}
+$('reset').onclick=()=>{pause();alt=false;initSequence();render(0)};
+$('prev').onclick=()=>seek(step-1);
+$('next').onclick=()=>seek(step+1);
+$('fork').onclick=flip;
+$('play').onclick=toggle;
+$('guide').onclick=guide;
+$('historyToggle').onclick=()=>{
+ const open=$('sim').classList.toggle('showHistory');
+ $('historyToggle').setAttribute('aria-expanded',String(open));
+ $('historyToggle').querySelector('b').textContent=open?'收起两路记录':'展开两路记录';
+};
+$('mapping').onclick=mapping;
+$('threshold').onclick=thresholds;
+$('program').onchange=cost;
+$('formula').onclick=formula;
+$('close').onclick=()=>$('more').close();
+$('more').addEventListener('click',e=>{
+ if(e.target!==e.currentTarget)return;
+ const r=e.currentTarget.getBoundingClientRect();
+ if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)$('more').close();
+});
+if(!document.fullscreenEnabled)$('fullscreen').hidden=true;
+$('fullscreen').onclick=async()=>{
+ try{await(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())}
+ catch{dialog('全屏演示','<p>当前窗口不支持页面全屏。请在浏览器中按 F11。</p>')}
+};
+document.addEventListener('fullscreenchange',()=>{
+ const on=!!document.fullscreenElement,b=$('fullscreen');
+ b.innerHTML=icon(on?'shrink':'expand');b.title=on?'退出全屏':'全屏演示';b.setAttribute('aria-label',b.title);
+});
+document.addEventListener('click',e=>{
+ const btn=e.target.closest('button');if(!btn)return;
+ const d=btn.dataset;
+ if(d.mode){if($('more').open)$('more').close();view(d.mode)}
+ else if(d.group)pick(d.group);
+ else if(d.step||d.at)seek(Number(d.step||d.at));
+ else if('cell' in d){selected=+d.cell;showAddress();$('pageCells').children[selected].focus({preventScroll:true})}
+ else if('offset' in d){offset=+d.offset;showAddress();$('byteCells').children[offset/8].focus({preventScroll:true})}
+ else if(d.byte){selected=16;offset=+d.byte;showAddress()}
+});
+document.addEventListener('keydown',e=>{
+ if($('more').open||$('sim').hidden||e.altKey||e.metaKey||e.ctrlKey||e.target.matches('input,select,textarea'))return;
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+  e.preventDefault();seek(step+(e.key==='ArrowRight'?1:-1));
+ }else if(e.code==='Space'){
+  e.preventDefault();if(!e.repeat)toggle();
+ }
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+view('l1');
+</script>
+</body>
+</html>

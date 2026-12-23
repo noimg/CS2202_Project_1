@@ -2,7 +2,7 @@
 
 2026 秋季第 1 组。固定芯片面积和访存轨迹后，L1 用 BIP、L2 用 MFU，能比两级都用 LRU 少等多久？
 
-[项目报告](report.pdf) · [答辩幻灯片](CS2202_P3_两级缓存设计答辩_精简版.pdf) · [可编辑 PPT](CS2202_P3_两级缓存设计答辩_精简版.pptx) · [交互演示](Demo.html) · [逐页讲稿](docs/逐页讲稿.md) · [模型参数](experiments/model.json)
+[项目报告](report.pdf) · [答辩幻灯片](CS2202_P3_Slides.pdf) · [可编辑 PPT](CS2202_P3_Slides.pptx) · [交互演示](Demo.html) · [逐页讲稿](docs/逐页讲稿.md) · [模型参数](experiments/model.json)
 
 演示可离线运行。下载 `Demo.html`，用浏览器打开，选「L2 淘汰」并点击「下一步」，观察同一条访存序列在两套规则下换出哪个块。GitHub 文件页只显示源码。
 
