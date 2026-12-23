@@ -1,8 +1,0 @@
-MINI linear-algebra/blas/gemm
-MINI linear-algebra/kernels/atax
-MINI stencils/jacobi-2d
-MINI medley/nussinov
-SMALL linear-algebra/blas/gemm
-SMALL linear-algebra/kernels/atax
-SMALL stencils/jacobi-2d
-SMALL medley/nussinov

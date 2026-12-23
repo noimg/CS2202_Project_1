@@ -1,8 +1,0 @@
-x86_64
-Python 3.10.4
-g++ (Ubuntu 11.2.0-19ubuntu1) 11.2.0
-PASS csim-ref, Python LRU and archived counters: 320 cases
-REFERENCE_OK
-LAB_STATUS=0
-EXPORT_OK
-reboot: Power down

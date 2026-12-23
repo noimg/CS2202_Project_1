@@ -18,7 +18,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--short", action="store_true", help="skip the 80 long.trace cases")
     args = parser.parse_args()
-    with (ROOT / "results/reference/comparison.csv").open(encoding="utf-8-sig") as f:
+    with (ROOT / "tests/data/reference/comparison.csv").open(encoding="utf-8-sig") as f:
         archived = list(csv.DictReader(f))
     out = ROOT / "reproductions"
     out.mkdir(exist_ok=True)

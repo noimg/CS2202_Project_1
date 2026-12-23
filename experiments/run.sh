@@ -22,16 +22,16 @@ python3 tests/test_cache.py
 ./reproductions/classic --test
 python3 tests/test_replays.py reproductions
 python3 tests/test_trace.py reproductions/trace
-python3 experiments/unpack.py "$@"
-./reproductions/classic results/traces/*.trace > reproductions/recounters.csv
-python3 experiments/score.py reproductions/recounters.csv
-./reproductions/compare results/traces/*.trace > reproductions/paired-training.csv
+python3 src/unpack.py "$@"
+./reproductions/classic reproductions/traces/*.trace > reproductions/recounters.csv
+python3 src/score.py reproductions/recounters.csv
+./reproductions/compare reproductions/traces/*.trace > reproductions/paired-training.csv
 python3 tests/verify_replay.py training
 if [ "${1-}" = "--extended" ]; then
-    ./reproductions/check experiments/new.list "${JOBS:-2}" > reproductions/new.csv
-    python3 experiments/score.py --check-new
-    ./reproductions/compare results/classic-v*/traces/*.trace > reproductions/paired-new60.csv
-    python3 experiments/classic_analysis.py reproductions/validation experiments/historical.csv reproductions/new.csv
-    python3 experiments/classic_refit.py experiments reproductions/validation
+    ./reproductions/check tests/data/new.list "${JOBS:-2}" > reproductions/new.csv
+    python3 src/score.py --check-new
+    ./reproductions/compare reproductions/classic-v*/traces/*.trace > reproductions/paired-new60.csv
+    python3 src/classic_analysis.py reproductions/validation tests/data/historical.csv reproductions/new.csv
+    python3 src/classic_refit.py tests/data reproductions/validation
     python3 tests/verify_replay.py new60
 fi

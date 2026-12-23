@@ -4,7 +4,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'src'))
 from cache import Cache,records,simulate
 class Tests(unittest.TestCase):
  def test_hand_yi(self):
-  with open(Path(__file__).resolve().parents[1]/'cachelab-handout/traces/yi.trace') as f:r=simulate(records(f),Cache(16,1,16))['l1']
+  with open(Path(__file__).resolve().parents[1]/'tests/data/yi.trace') as f:r=simulate(records(f),Cache(16,1,16))['l1']
   self.assertEqual((r['hits'],r['misses'],r['evictions']),(4,5,3))
  def test_three_c(self):
   c=Cache(2,1,1)

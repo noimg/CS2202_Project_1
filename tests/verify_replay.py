@@ -6,7 +6,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "reproductions"
-EXPECTED = ROOT / "experiments/validation"
+EXPECTED = ROOT / "tests/data/validation"
 
 
 def table(path):

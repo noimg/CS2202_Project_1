@@ -20,7 +20,7 @@ def matches(path, expected):
 
 
 def recover(row):
-    subdir = ROOT / "results" / STAGES[row["stage"]]
+    subdir = ROOT / "reproductions" / STAGES[row["stage"]]
     program = row["program"]
     if not program or Path(program).name != program:
         raise ValueError("Invalid program name")
@@ -33,7 +33,8 @@ def recover(row):
         if path.stat().st_size == size and matches(path, expected):
             return
         raise ValueError(f"Unexpected existing file {path}. Move it aside before retrying.")
-    packed = path.with_suffix(".trace.xz")
+    subdir.mkdir(parents=True, exist_ok=True)
+    packed = ROOT / 'tests/data' / STAGES[row['stage']] / (program + '.trace.xz')
     with tempfile.NamedTemporaryFile(dir=subdir, prefix=".unpack-", delete=False) as out:
         temp = Path(out.name)
         try:
@@ -56,7 +57,7 @@ def main():
     parser.add_argument("--extended", action="store_true", help="include both new scales")
     args = parser.parse_args()
     stages = set(STAGES) if args.extended else {"training"}
-    with (ROOT / "experiments/traces.csv").open(encoding="utf-8-sig") as handle:
+    with (ROOT / "tests/data/traces.csv").open(encoding="utf-8-sig") as handle:
         rows = [row for row in csv.DictReader(handle) if row["stage"] in stages]
     expected = 68 if args.extended else 8
     if len(rows) != expected or len({row["path"] for row in rows}) != expected:

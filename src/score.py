@@ -3,7 +3,7 @@ from statistics import fmean
 import sys, csv
 def rows(p):
  with open(p, encoding='utf-8-sig')as f:return list(csv.DictReader(f))
-d=Path('experiments');out=Path('reproductions');out.mkdir(exist_ok=True)
+d=Path('tests/data');out=Path('reproductions');out.mkdir(exist_ok=True)
 if sys.argv[1]=='--check-new':
  r=rows(out/'new.csv')
  assert len(r)==60*17 and r==rows(d/'new.csv')
@@ -11,7 +11,7 @@ if sys.argv[1]=='--check-new':
 else:
  def ordered(z):return sorted(z,key=lambda r:(r['program'],r['seed'],r['lines']))
  r=rows(sys.argv[1])
- assert len(r)==144 and ordered(r)==ordered(rows(d/'results.csv'))
+ assert len(r)==144 and ordered(r)==ordered(rows(Path('experiments/results.csv')))
  arr=rows(d/'arrays.csv')
  T1,T2=[int(a['hit_fs'])/1e6 for a in arr]
  with (out/'scores.csv').open('w',newline='')as f:
